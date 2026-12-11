@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
 let activeProject = null;
+let briefDirty = false;
 
 const esc = (value = "") => String(value).replace(/[&<>"']/g, ch => ({
   "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
@@ -24,6 +25,14 @@ const api = async (url, options = {}) => {
 function showError(message) {
   $("errorBox").textContent = message;
   $("errorBox").classList.remove("hidden");
+}
+function showWorkspaceNotice(message, type = "info") {
+  const notice = $("workspaceNotice");
+  if (!notice) return;
+  notice.textContent = message;
+  notice.classList.remove("hidden", "is-error", "is-success");
+  if (type === "error") notice.classList.add("is-error");
+  if (type === "success") notice.classList.add("is-success");
 }
 function empty(label) {
   return '<div class="empty">' + esc(label) + '</div>';
@@ -72,6 +81,7 @@ $("analyseBtn").addEventListener("click", async () => {
       body:JSON.stringify({message:rawMessage, title:$("projectTitle").value.trim() || null}),
     });
     activeProject = restoreSharePath(created);
+    briefDirty = false;
     persistProject(activeProject);
     renderProject(activeProject);
   } catch (error) {
@@ -95,6 +105,8 @@ function renderFindings(id, items, emptyMessage) {
 
 function renderProject(project) {
   $("workspace").classList.remove("hidden");
+  $("workspaceNotice").classList.add("hidden");
+  $("branchActivationNote").classList.add("hidden");
   $("projectHeading").textContent = project.title;
   const manualFallback = project.analysis.analysis_mode === "manual_fallback";
   $("summaryCard").innerHTML =
@@ -152,13 +164,12 @@ function renderQuestions(questions, decisions = []) {
     ? activeQuestions.map(question => {
       const answers = (question.answers || []).map(answer =>
         '<div class="answer-row">' +
-        '<div class="answer-meta">' + esc(answer.client_name) + ' · ' + esc(answer.status) + '</div>' +
-        '<div>' + esc(answer.answer) + '</div>' +
+        '<div class="answer-meta">' + esc(answer.client_name) + ' · <span class="answer-status">' + esc(answer.status) + '</span></div>' +
         (answer.status === "pending"
-          ? '<textarea class="text-input edit-answer" data-answer="' + esc(answer.id) + '" rows="2">' + esc(answer.answer) + '</textarea>' +
-            '<div class="review-actions"><button class="approve-btn" data-review="approve" data-answer="' + esc(answer.id) + '">Approve answer</button>' +
-            '<button class="reject-btn" data-review="reject" data-answer="' + esc(answer.id) + '">Reject</button></div>'
-          : '') +
+          ? '<textarea class="text-input edit-answer" data-answer="' + esc(answer.id) + '" rows="2" aria-label="Review or edit client answer">' + esc(answer.answer) + '</textarea>' +
+            '<div class="review-actions"><button class="approve-btn" type="button" data-review="approve" data-answer="' + esc(answer.id) + '">Approve answer</button>' +
+            '<button class="reject-btn" type="button" data-review="reject" data-answer="' + esc(answer.id) + '">Reject</button></div>'
+          : '<p class="answer-body">' + esc(answer.answer) + '</p>') +
         '</div>'
       ).join("");
 
@@ -306,7 +317,7 @@ async function reviewAnswer(answerId, action) {
       $("branchActivationNote").classList.remove("hidden");
     }
   } catch (error) {
-    alert(error.message);
+    showWorkspaceNotice(error.message, "error");
   }
 }
 
@@ -321,7 +332,7 @@ async function reopenDecision(questionId) {
       "Decision reopened. The old dependent questions have been retired. Ask the client to refresh the link and choose again.";
     $("branchActivationNote").classList.remove("hidden");
   } catch (error) {
-    alert(error.message);
+    showWorkspaceNotice(error.message, "error");
   }
 }
 
@@ -342,7 +353,7 @@ async function saveQuestion(questionId) {
     );
     applyProjectUpdate(updated);
   } catch (error) {
-    alert(error.message);
+    showWorkspaceNotice(error.message, "error");
   }
 }
 
@@ -355,7 +366,7 @@ async function removeQuestion(questionId) {
     );
     applyProjectUpdate(updated);
   } catch (error) {
-    alert(error.message);
+    showWorkspaceNotice(error.message, "error");
   }
 }
 
@@ -376,24 +387,46 @@ function formatBriefForEditing(markdown) {
     .trim();
 }
 
-async function loadBrief() {
+async function loadBrief(force = false) {
   if (!activeProject) return;
+  if (briefDirty && !force) {
+    $("briefStatus").textContent = "Manual edits kept · refresh to reload approved scope";
+    return;
+  }
+  const button = $("refreshBrief");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Refreshing…";
+  }
   try {
-    $("briefOutput").value = formatBriefForEditing((await api("/api/projects/" + activeProject.id + "/brief")).markdown);
+    const result = await api("/api/projects/" + activeProject.id + "/brief");
+    $("briefOutput").value = formatBriefForEditing(result.markdown);
+    briefDirty = false;
+    $("briefStatus").textContent = "Draft — review before sharing";
   } catch (error) {
-    $("briefOutput").value = "Could not load brief: " + error.message;
+    showWorkspaceNotice("The project brief could not be refreshed: " + error.message, "error");
+    $("briefStatus").textContent = "Refresh failed";
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Refresh brief";
+    }
   }
 }
 
-$("refreshBrief").addEventListener("click", loadBrief);
+$("briefOutput").addEventListener("input", () => {
+  briefDirty = true;
+  $("briefStatus").textContent = "Manual edits · copy to keep them";
+});
+$("refreshBrief").addEventListener("click", () => loadBrief(true));
 $("briefBtn").addEventListener("click", () =>
-  $("briefSection").scrollIntoView({behavior:"smooth"})
+  $("briefSection").scrollIntoView({behavior:"smooth", block:"start"})
 );
 
 $("shareBtn").addEventListener("click", async () => {
   const url = shareUrlFor(activeProject || {});
   if (!url) {
-    showError("Create or restore a project before copying its client link.");
+    showWorkspaceNotice("Create a project before copying a client link.", "error");
     return;
   }
   revealShareLink(url);
@@ -439,7 +472,7 @@ $("rotateShareBtn").addEventListener("click", async () => {
       button.textContent = "New link ready";
     }
   } catch (error) {
-    showError(error.message);
+    showWorkspaceNotice(error.message, "error");
     button.textContent = "Replace client link";
   } finally {
     button.disabled = false;
