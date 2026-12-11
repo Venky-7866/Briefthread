@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .config import FRONTEND_DIR
-from .database import connect, init_db, now_iso, json_load
+from .database import connect, init_db, now_iso, json_load, storage_mode
 from .schemas import (
     ClientAnswerRequest,
     CreateProjectRequest,
@@ -21,6 +21,102 @@ from .services.analyzer import analyse_message, manual_fallback_analysis
 from .services.brief import compile_brief
 from .services.openrouter import AIProviderError
 from .services.rules import get_branch_selection
+
+class _RequestBodyTooLarge(Exception):
+    pass
+
+
+class RequestProtectionMiddleware:
+    """Add browser security headers and cap mutating API request bodies."""
+
+    MAX_API_BODY_BYTES = 64 * 1024
+
+    SECURITY_HEADERS = (
+        (b"x-content-type-options", b"nosniff"),
+        (b"x-frame-options", b"DENY"),
+        (b"referrer-policy", b"no-referrer"),
+        (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
+        (
+            b"content-security-policy",
+            b"default-src 'self'; base-uri 'self'; object-src 'none'; "
+            b"frame-ancestors 'none'; form-action 'self'; script-src 'self'; "
+            b"style-src 'self' https://fonts.googleapis.com; "
+            b"font-src 'self' https://fonts.gstatic.com data:; "
+            b"img-src 'self' data:; connect-src 'self'",
+        ),
+        (b"cross-origin-opener-policy", b"same-origin"),
+    )
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        path = scope.get("path", "")
+        method = scope.get("method", "GET")
+        limit_body = path.startswith("/api/") and method in {"POST", "PUT", "PATCH", "DELETE"}
+
+        async def secure_send(message):
+            if message["type"] == "http.response.start":
+                current_headers = list(message.get("headers", []))
+                existing = {name.lower() for name, _ in current_headers}
+                current_headers.extend(
+                    (name, value)
+                    for name, value in self.SECURITY_HEADERS
+                    if name not in existing
+                )
+                if path.startswith("/share/") and b"cache-control" not in existing:
+                    current_headers.append((b"cache-control", b"no-store"))
+                message = {**message, "headers": current_headers}
+            await send(message)
+
+        async def send_error(status: int, detail: str):
+            body = json.dumps({"detail": detail}).encode("utf-8")
+            await secure_send({
+                "type": "http.response.start",
+                "status": status,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode("ascii")),
+                ],
+            })
+            await secure_send({"type": "http.response.body", "body": body})
+
+        if not limit_body:
+            await self.app(scope, receive, secure_send)
+            return
+
+        headers = {name.lower(): value for name, value in scope.get("headers", [])}
+        raw_length = headers.get(b"content-length")
+        if raw_length:
+            try:
+                declared_length = int(raw_length)
+            except ValueError:
+                await send_error(400, "Invalid Content-Length header.")
+                return
+            if declared_length > self.MAX_API_BODY_BYTES:
+                await send_error(413, "Request body exceeds the 64 KiB API limit.")
+                return
+
+        received = 0
+
+        async def limited_receive():
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.MAX_API_BODY_BYTES:
+                    raise _RequestBodyTooLarge
+            return message
+
+        try:
+            await self.app(scope, limited_receive, secure_send)
+        except _RequestBodyTooLarge:
+            await send_error(413, "Request body exceeds the 64 KiB API limit.")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -35,11 +131,35 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(RequestProtectionMiddleware)
+
 
 @app.get("/api/health")
 def health(response: Response):
     response.headers["Cache-Control"] = "no-store"
-    return {"status": "ok", "service": "BriefThread"}
+    active_storage = storage_mode()
+    try:
+        with connect() as conn:
+            conn.execute("SELECT 1").fetchone()
+    except Exception:
+        response.status_code = 503
+        return {
+            "status": "degraded",
+            "service": "BriefThread",
+            "database": "unavailable",
+            "storage_mode": active_storage,
+        }
+    return {
+        "status": "ok",
+        "service": "BriefThread",
+        "database": "connected",
+        "storage_mode": active_storage,
+        "storage_note": (
+            "Hosted Turso/libSQL is configured."
+            if active_storage == "turso_libsql"
+            else "Local SQLite is active; persistence depends on the host filesystem."
+        ),
+    }
 
 
 def hash_owner_token(token: str) -> str:
