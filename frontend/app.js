@@ -351,7 +351,7 @@ function renderReceipts(project) {
         '<article class="history-item"><strong>' +
         esc(item.client_name || "Client") + ' · ' + esc(formatHistoryTime(item.created_at)) +
         ' · ' + esc(item.status || "submitted") + '</strong><p><b>In response to:</b> ' +
-        esc(item.question_prompt) + '\\n\\n' + esc(item.answer) +
+        esc(item.question_prompt) + '\n\n' + esc(item.answer) +
         '</p></article>'
       ).join("") + '</section>'
     : "";
