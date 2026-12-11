@@ -19,6 +19,12 @@
    - `DATABASE_PATH`: optional SQLite file path; otherwise the application default is used.
 6. Deploy and test `/api/health`, then complete the bakery workflow using a non-sensitive sample request.
 
+## Storage on Render
+
+The app supports local SQLite for development and Turso/libSQL when both `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are configured. Set both values in the Render service environment to use the hosted database. The `/api/health` response reports `storage_mode` and checks that the database is reachable; it does not reveal credentials.
+
+**Important for the current Free plan:** Render Free web services have an ephemeral filesystem. A local SQLite database can be lost when the service spins down, restarts, or redeploys. Free web services cannot attach persistent disks. For data that must survive those events, configure Turso/libSQL (or move to a hosting/database plan with persistent storage). Do not promise judges that locally stored projects will survive a service restart unless the health endpoint reports `turso_libsql`.
+
 ## Local development
 
 ```powershell
