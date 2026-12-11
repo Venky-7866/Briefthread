@@ -9,6 +9,23 @@ from .rules import (
     question_priority,
 )
 
+def _is_relative_deadline_ambiguity(ambiguity: dict, message: str) -> bool:
+    """Do not turn an undated relative deadline into speculative calendar scenarios."""
+    if not needs_calendar_deadline_clarification(message):
+        return False
+    if ambiguity.get("mapping_source") != "ai_candidate":
+        return False
+    phrase_words = {
+        word.strip(".,!?;:'\"()[]{}").casefold()
+        for word in str(ambiguity.get("phrase", "")).split()
+    }
+    relative_terms = {
+        "before", "by", "until", "asap", "soon", "quickly", "urgent",
+        "deadline", "launch", "ready",
+    }
+    return bool(phrase_words & relative_terms)
+
+
 def _is_redundant_relative_deadline_question(question: dict, message: str) -> bool:
     """Avoid asking clients to interpret relative timing after a concrete date question exists."""
     if not needs_calendar_deadline_clarification(message):
@@ -165,6 +182,12 @@ async def analyse_message(message: str) -> dict:
     result.missing = grounded_missing
 
     mapped = map_website_impacts(message, [item.model_dump() for item in result.ambiguous])
+    # Relative timing without a calendar date is represented as a missing deadline,
+    # not as speculative AI branches that invent possible months or seasons.
+    mapped = [
+        item for item in mapped
+        if not _is_relative_deadline_ambiguity(item, message)
+    ]
     data = result.model_dump()
     data["ambiguous"] = mapped
     _ensure_calendar_deadline(data, message)

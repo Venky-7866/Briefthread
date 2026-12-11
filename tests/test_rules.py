@@ -408,3 +408,70 @@ def test_relative_deadline_rephrasing_question_is_suppressed_but_event_date_ques
     assert "what calendar date should the website be ready for?" in prompts
     assert "what is the exact date for the summer promotion?" in prompts
     assert not any("what do you mean by" in prompt and "promotion" in prompt for prompt in prompts)
+
+
+
+def test_undated_relative_deadline_is_missing_not_speculative_ai_ambiguity(monkeypatch):
+    async def fake_complete_json(system_prompt, user_prompt):
+        return {
+            "project_title": "Bakery site",
+            "summary": "Candidate summary.",
+            "confirmed": [],
+            "ambiguous": [
+                {
+                    "phrase": "before our summer promotion",
+                    "source_quote": "before our summer promotion",
+                    "why_it_matters": "The timing phrase is relative.",
+                    "interpretations": [
+                        {"label": "A", "meaning": "Promotion in June"},
+                        {"label": "B", "meaning": "Promotion later in summer"},
+                    ],
+                },
+                {
+                    "phrase": "modern",
+                    "source_quote": "modern",
+                    "why_it_matters": "The visual direction is subjective.",
+                    "interpretations": [
+                        {"label": "A", "meaning": "Minimal"},
+                        {"label": "B", "meaning": "Decorative"},
+                    ],
+                },
+            ],
+            "missing": [],
+            "conflicts": [],
+            "questions": [
+                {
+                    "prompt": "What do you mean by before our summer promotion?",
+                    "rationale": "The timing phrase is relative.",
+                    "options": ["Promotion in June", "Promotion later in summer"],
+                    "impact": "high",
+                },
+                {
+                    "prompt": "What calendar date should the website be ready for?",
+                    "rationale": "A date is needed.",
+                    "options": [],
+                    "impact": "high",
+                },
+                {
+                    "prompt": "What do you mean by modern?",
+                    "rationale": "Visual direction is subjective.",
+                    "options": ["Minimal", "Decorative"],
+                    "impact": "medium",
+                },
+            ],
+        }
+
+    monkeypatch.setattr(analyzer, "complete_json", fake_complete_json)
+    result = asyncio.run(analyzer.analyse_message(
+        "The design should feel modern. We hope to launch before our summer promotion."
+    ))
+
+    phrases = [item["phrase"].casefold() for item in result["ambiguous"]]
+    assert "before our summer promotion" not in phrases
+    assert "modern" in phrases
+    assert any(item["text"] == "Specific calendar launch date" for item in result["missing"])
+    prompts = [question["prompt"].casefold() for question in result["questions"]]
+    assert "what calendar date should the website be ready for?" in prompts
+    assert "what do you mean by modern?" in prompts
+    assert not any("what do you mean by" in prompt and "promotion" in prompt for prompt in prompts)
+    assert not any("promotion in june" in str(item).casefold() for item in result["ambiguous"])
