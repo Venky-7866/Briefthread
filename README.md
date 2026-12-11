@@ -28,19 +28,19 @@ An evidence-first project-scoping workspace for freelancers, initially focused o
 
 ## Local setup
 
-\`\`\`powershell
+```powershell
 python -m venv .venv
-.venv\\Scripts\\activate
+.venv\Scripts\activate
 pip install -r requirements.txt
 Copy-Item .env.example .env
 uvicorn backend.app.main:app --reload
-\`\`\`
+```
 
 Add your OpenRouter key to the local, untracked `.env` file. The app uses SQLite at `DATABASE_PATH`; the Round 2 demo does not require an external database.
 
 ## Deployment
 
-See [DEPLOYMENT.md](DEPLOYMENT.md). The planned deployment is one Render Web Service using the same FastAPI app for the frontend and backend.
+See [DEPLOYMENT.md](DEPLOYMENT.md). Deploy the `main` branch as one Render Web Service using the same FastAPI app for the frontend and backend.
 
 ## Product boundaries and competition integrity
 
