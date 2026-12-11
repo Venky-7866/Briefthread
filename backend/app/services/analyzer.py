@@ -1,7 +1,7 @@
 from pydantic import ValidationError
 from ..schemas import AnalysisResult
 from .openrouter import complete_json
-from .rules import map_website_impacts
+from .rules import map_website_impacts, question_priority
 
 SYSTEM_PROMPT = """You are BriefThread, an evidence-first project scoping assistant for freelancers.
 Analyse the supplied client message. Return ONLY valid JSON matching this shape:
@@ -70,14 +70,35 @@ async def analyse_message(message: str) -> dict:
     data = result.model_dump()
     data["ambiguous"] = mapped
 
-    existing_prompts = {q.prompt.lower() for q in result.questions}
+    # The deterministic branch question owns this decision; the LLM cannot replace its choices.
     for ambiguity in mapped:
         prompt = f"What do you mean by “{ambiguity['phrase']}”?"
-        if prompt.lower() not in existing_prompts:
+        options = [
+            option["label"] + ": " + option["meaning"]
+            for option in ambiguity.get("interpretations", [])
+        ]
+        existing = next(
+            (
+                question for question in data["questions"]
+                if ambiguity["phrase"].casefold() in question["prompt"].casefold()
+            ),
+            None,
+        )
+        if existing:
+            existing["prompt"] = prompt
+            existing["rationale"] = ambiguity["why_it_matters"]
+            existing["options"] = options
+        else:
             data["questions"].append({
                 "prompt": prompt,
                 "rationale": ambiguity["why_it_matters"],
-                "options": [option["label"] + ": " + option["meaning"] for option in ambiguity["interpretations"]],
+                "options": options,
                 "impact": "high",
             })
+
+    # Question priority comes from the editable website rule library, not an LLM score.
+    for question in data["questions"]:
+        question["impact"] = question_priority(question)
+    priority_order = {"high": 0, "medium": 1, "low": 2}
+    data["questions"].sort(key=lambda question: priority_order[question["impact"]])
     return data
