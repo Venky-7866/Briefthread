@@ -1,7 +1,10 @@
+import hashlib
+import hmac
 import json
+import secrets
 import uuid
 from pathlib import Path
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from .config import FRONTEND_DIR, APP_BASE_URL
@@ -31,12 +34,14 @@ async def create_project(payload: CreateProjectRequest):
         raise HTTPException(status_code=502, detail=str(exc))
 
     project_id = str(uuid.uuid4())
+    owner_token = secrets.token_urlsafe(32)
+    owner_token_hash = hashlib.sha256(owner_token.encode("utf-8")).hexdigest()
     title = (payload.title or analysis.get("project_title") or "Untitled project").strip()[:120]
     questions = analysis.get("questions", [])
     with connect() as conn:
         conn.execute(
-            "INSERT INTO projects (id,title,original_message,analysis_json,status,created_at) VALUES (?,?,?,?,?,?)",
-            (project_id, title, payload.message, json.dumps(analysis), "analysed", now_iso()),
+            "INSERT INTO projects (id,title,original_message,analysis_json,owner_token_hash,status,created_at) VALUES (?,?,?,?,?,?,?)",
+            (project_id, title, payload.message, json.dumps(analysis), owner_token_hash, "analysed", now_iso()),
         )
         for index, question in enumerate(questions):
             conn.execute(
@@ -44,7 +49,22 @@ async def create_project(payload: CreateProjectRequest):
                 (str(uuid.uuid4()), project_id, question["prompt"], question.get("rationale", ""), json.dumps(question.get("options", [])), question.get("impact", "medium"), index),
             )
         conn.commit()
-    return get_project(project_id)
+    created = get_project(project_id)
+    # Returned once only; the database stores only its SHA-256 hash.
+    created["owner_token"] = owner_token
+    return created
+
+def verify_owner(project_id: str, owner_token: str | None):
+    if not owner_token:
+        raise HTTPException(status_code=401, detail="Freelancer access token required.")
+    with connect() as conn:
+        row = conn.execute("SELECT owner_token_hash FROM projects WHERE id=?", (project_id,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Project not found.")
+    stored_hash = row["owner_token_hash"] or ""
+    supplied_hash = hashlib.sha256(owner_token.encode("utf-8")).hexdigest()
+    if not stored_hash or not hmac.compare_digest(stored_hash, supplied_hash):
+        raise HTTPException(status_code=403, detail="Invalid freelancer access token.")
 
 def load_project(project_id: str):
     with connect() as conn:
@@ -52,6 +72,7 @@ def load_project(project_id: str):
         if not row:
             raise HTTPException(status_code=404, detail="Project not found.")
         project = dict(row)
+        project.pop("owner_token_hash", None)
         project["analysis"] = json_load(project.pop("analysis_json"), {})
         questions = conn.execute("SELECT * FROM questions WHERE project_id=? ORDER BY sort_order", (project_id,)).fetchall()
         project["questions"] = []
@@ -71,7 +92,8 @@ def get_project(project_id: str):
     return project
 
 @app.get("/api/projects/{project_id}")
-def read_project(project_id: str):
+def read_project(project_id: str, x_owner_token: str | None = Header(default=None)):
+    verify_owner(project_id, x_owner_token)
     return get_project(project_id)
 
 @app.get("/api/share/{project_id}")
@@ -101,7 +123,8 @@ def submit_client_answer(project_id: str, question_id: str, payload: ClientAnswe
     return {"status": "pending_review", "message": "Your answer has been sent to the freelancer for review."}
 
 @app.post("/api/projects/{project_id}/answers/{answer_id}/review")
-def review_answer(project_id: str, answer_id: str, payload: ReviewAnswerRequest):
+def review_answer(project_id: str, answer_id: str, payload: ReviewAnswerRequest, x_owner_token: str | None = Header(default=None)):
+    verify_owner(project_id, x_owner_token)
     project = load_project(project_id)
     with connect() as conn:
         row = conn.execute(
@@ -131,7 +154,8 @@ def review_answer(project_id: str, answer_id: str, payload: ReviewAnswerRequest)
     return get_project(project_id)
 
 @app.get("/api/projects/{project_id}/brief")
-def read_brief(project_id: str):
+def read_brief(project_id: str, x_owner_token: str | None = Header(default=None)):
+    verify_owner(project_id, x_owner_token)
     project = load_project(project_id)
     return {"markdown": compile_brief(project, project["questions"], project["decisions"])}
 
