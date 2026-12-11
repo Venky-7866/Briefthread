@@ -19,6 +19,7 @@ jobs:
           node-version: "24"
           package-manager-cache: false
       - run: pip install -r requirements.txt
+      - run: python -m playwright install --with-deps chromium
       - run: python -m compileall -q backend tests
       - run: pytest -q
       - run: pip install pip-audit && pip-audit -r requirements.txt
