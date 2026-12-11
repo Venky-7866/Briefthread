@@ -106,7 +106,7 @@ def test_bakery_request_runs_end_to_end_in_real_browser(tmp_path: Path) -> None:
 
                     owner_page.locator("#workspace").wait_for(state="visible", timeout=15000)
                     assert "Manual fallback" in owner_page.locator("#summaryCard").inner_text()
-                    assert owner_page.locator("#originalMessageText").inner_text() == BAKERY_MESSAGE
+                    assert owner_page.locator("#originalMessageText").text_content() == BAKERY_MESSAGE
                     assert owner_page.locator(".interpretation-card").count() >= 1
 
                     # Create the client link from the freelancer's project.
@@ -163,7 +163,7 @@ def test_bakery_request_runs_end_to_end_in_real_browser(tmp_path: Path) -> None:
                         "() => document.querySelector('#briefOutput').value.includes('B — Manual order request')",
                         timeout=10000,
                     )
-                    assert owner_page.locator("#originalMessageText").inner_text() == BAKERY_MESSAGE
+                    assert owner_page.locator("#originalMessageText").text_content() == BAKERY_MESSAGE
 
                     # The client sees only follow-ups for the approved manual-order branch.
                     client_page.reload(wait_until="domcontentloaded")
