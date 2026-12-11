@@ -355,6 +355,9 @@ def test_security_headers_and_client_share_pages_are_protected(api_client):
     assert share_page.status_code == 200
     assert share_page.headers["cache-control"] == "no-store"
     assert share_page.headers["referrer-policy"] == "no-referrer"
+    share_api = api_client.get("/api/share/" + "a" * 43)
+    assert share_api.headers["cache-control"] == "no-store"
+    assert share_api.headers["referrer-policy"] == "no-referrer"
 
 
 def test_oversized_api_request_is_rejected_before_project_creation(api_client):
