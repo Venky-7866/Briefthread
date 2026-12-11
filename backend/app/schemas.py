@@ -25,6 +25,7 @@ class Interpretation(StrictModel):
     meaning: str = Field(min_length=1, max_length=1000)
     deliverables: list[str] = Field(default_factory=list, max_length=20)
     dependencies: list[str] = Field(default_factory=list, max_length=20)
+    acceptance_criteria: list[str] = Field(default_factory=list, max_length=30)
     effort: Literal["low", "medium", "high"] = "medium"
 
 
