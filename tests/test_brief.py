@@ -59,3 +59,64 @@ def test_brief_only_marks_the_approved_interpretation_as_scope():
     assert "## Responsibilities" in brief
     assert "## Milestones and timeline" in brief
     assert "## Acceptance criteria" in brief
+
+
+def test_brief_does_not_promote_unapproved_model_summary_to_project_objective():
+    project = {
+        "title": "Bakery site",
+        "original_message": "Build a bakery website.",
+        "analysis": {
+            "summary": "The client wants a global marketplace with subscriptions.",
+            "confirmed": [],
+            "ambiguous": [],
+        },
+    }
+    brief = compile_brief(project, [], [])
+    objective = brief.split("## Project objective", 1)[1].split("## Original client request", 1)[0]
+    assert "global marketplace" not in objective
+    assert "To be confirmed" in objective
+
+
+def test_brief_includes_acceptance_criteria_from_the_approved_branch_only():
+    project = {
+        "title": "Bakery site",
+        "original_message": "Customers should order online.",
+        "analysis": {
+            "summary": "A bakery website.",
+            "confirmed": [],
+            "ambiguous": [{
+                "phrase": "order online",
+                "source_quote": "Customers should order online.",
+                "why_it_matters": "The order flow changes the scope.",
+                "interpretations": [
+                    {
+                        "label": "A — Enquiry only",
+                        "meaning": "Enquiry form.",
+                        "deliverables": ["Enquiry form"],
+                        "dependencies": ["Recipient"],
+                        "acceptance_criteria": ["The enquiry recipient receives the form submission."],
+                    },
+                    {
+                        "label": "B — Manual order request",
+                        "meaning": "Manual confirmation.",
+                        "deliverables": ["Order form"],
+                        "dependencies": ["Pickup or delivery"],
+                        "acceptance_criteria": ["The bakery can manually confirm or decline requests."],
+                    },
+                    {
+                        "label": "C — Full online checkout",
+                        "meaning": "Checkout and payment.",
+                        "deliverables": ["Cart", "Payment integration"],
+                        "dependencies": ["Payment provider"],
+                        "acceptance_criteria": ["Failed payments produce a clear outcome."],
+                    },
+                ],
+            }],
+        },
+    }
+    questions = [{"id": "branch", "prompt": "What do you mean by “order online”?", "impact": "high"}]
+    decisions = [{"question_id": "branch", "approved_answer": "B — Manual order request: Manual confirmation."}]
+    brief = compile_brief(project, questions, decisions)
+    criteria = brief.split("## Acceptance criteria", 1)[1].split("## Open questions", 1)[0]
+    assert "The bakery can manually confirm or decline requests." in criteria
+    assert "Failed payments" not in criteria
