@@ -1,6 +1,6 @@
 (() => {
   const gate = document.getElementById("authGate");
-  const signIn = document.getElementById("clerkSignIn");
+  const signInContainer = document.getElementById("clerkSignIn");
   const userButton = document.getElementById("clerkUserButton");
   const protectedSections = [...document.querySelectorAll("[data-auth-required]")];
 
@@ -40,6 +40,28 @@
     });
   }
 
+  const clerkAppearance = {
+    theme: "simple",
+    elements: {
+      formButtonPrimary: "briefthread-clerk-primary",
+    },
+    variables: {
+      colorPrimary: "#4b63e6",
+      colorForeground: "#172235",
+      colorBackground: "#ffffff",
+      colorInput: "#fbfcff",
+      colorInputForeground: "#172235",
+      colorBorder: "#e5eaf2",
+      colorMutedForeground: "#68758a",
+      borderRadius: "12px",
+      fontFamily: "DM Sans, system-ui, sans-serif",
+      fontFamilyButtons: "DM Sans, system-ui, sans-serif",
+    },
+    options: {
+      elevation: "flush",
+    },
+  };
+
   async function loadClerk(publishableKey) {
     const domain = clerkFrontendDomain(publishableKey);
     const base = `https://${domain}/npm`;
@@ -58,28 +80,47 @@
 
     await window.Clerk.load({
       ui: { ClerkUI: window.__internal_ClerkUICtor },
-      appearance: {
-        theme: "simple",
-        elements: {
-          formButtonPrimary: "briefthread-clerk-primary",
-        },
-        variables: {
-          colorPrimary: "#4b63e6",
-          colorForeground: "#172235",
-          colorBackground: "#ffffff",
-          colorInput: "#fbfcff",
-          colorInputForeground: "#172235",
-          colorBorder: "#e5eaf2",
-          colorMutedForeground: "#68758a",
-          borderRadius: "12px",
-          fontFamily: "DM Sans, system-ui, sans-serif",
-          fontFamilyButtons: "DM Sans, system-ui, sans-serif",
-        },
-        options: {
-          elevation: "flush",
-        },
-      },
+      appearance: clerkAppearance,
     });
+  }
+
+  let mountedAuthMode = null;
+  let userButtonMounted = false;
+
+  function unmountAuthComponent() {
+    if (mountedAuthMode === "sign-in") {
+      window.Clerk.unmountSignIn(signInContainer);
+    } else if (mountedAuthMode === "sign-up") {
+      window.Clerk.unmountSignUp(signInContainer);
+    }
+    mountedAuthMode = null;
+  }
+
+  function currentAuthMode() {
+    return /^#\/sign-up(?:[/?]|$)/.test(window.location.hash) ? "sign-up" : "sign-in";
+  }
+
+  function renderAuthComponent() {
+    const mode = currentAuthMode();
+    if (mountedAuthMode === mode) return;
+
+    unmountAuthComponent();
+    signInContainer.replaceChildren();
+
+    if (mode === "sign-up") {
+      window.Clerk.mountSignUp(signInContainer, {
+        routing: "hash",
+        signInUrl: "#/sign-in",
+        appearance: clerkAppearance,
+      });
+    } else {
+      window.Clerk.mountSignIn(signInContainer, {
+        routing: "hash",
+        signUpUrl: "#/sign-up",
+        appearance: clerkAppearance,
+      });
+    }
+    mountedAuthMode = mode;
   }
 
   async function start() {
@@ -99,8 +140,6 @@
         },
       };
 
-      let signInMounted = false;
-      let userButtonMounted = false;
       const update = ({user}) => {
         const signedIn = Boolean(user);
         gate.classList.toggle("hidden", signedIn);
@@ -109,30 +148,24 @@
         });
 
         if (signedIn) {
+          unmountAuthComponent();
           if (!userButtonMounted) {
             window.Clerk.mountUserButton(userButton);
             userButtonMounted = true;
-          }
-          if (signInMounted) {
-            window.Clerk.unmountSignIn(signIn);
-            signInMounted = false;
           }
         } else {
           if (userButtonMounted) {
             window.Clerk.unmountUserButton(userButton);
             userButtonMounted = false;
           }
-          if (!signInMounted) {
-            window.Clerk.mountSignIn(signIn, {
-              routing: "hash",
-              signUpUrl: "#/sign-up",
-            });
-            signInMounted = true;
-          }
+          renderAuthComponent();
         }
       };
 
       window.Clerk.addListener(update);
+      window.addEventListener("hashchange", () => {
+        if (!window.Clerk.user) renderAuthComponent();
+      });
       update({user: window.Clerk.user});
     } catch (error) {
       console.error("BriefThread Clerk initialization failed:", error);
