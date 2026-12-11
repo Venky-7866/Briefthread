@@ -68,7 +68,7 @@ class RequestProtectionMiddleware:
                     for name, value in self.SECURITY_HEADERS
                     if name not in existing
                 )
-                if path.startswith("/share/") and b"cache-control" not in existing:
+                if (path.startswith("/share/") or path.startswith("/api/")) and b"cache-control" not in existing:
                     current_headers.append((b"cache-control", b"no-store"))
                 message = {**message, "headers": current_headers}
             await send(message)
