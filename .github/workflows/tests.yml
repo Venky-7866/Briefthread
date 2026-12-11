@@ -24,3 +24,4 @@ jobs:
       - run: pip install pip-audit && pip-audit -r requirements.txt
       - run: node --check frontend/app.js
       - run: node --check frontend/client.js
+      - run: node --check browser-extension/popup.js
