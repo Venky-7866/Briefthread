@@ -2,6 +2,9 @@
   const gate = document.getElementById("authGate");
   const signInContainer = document.getElementById("clerkSignIn");
   const userButton = document.getElementById("clerkUserButton");
+  const authCardEyebrow = document.getElementById("authCardEyebrow");
+  const authCardTitle = document.getElementById("authCardTitle");
+  const authCardDescription = document.getElementById("authCardDescription");
   const protectedSections = [...document.querySelectorAll("[data-auth-required]")];
 
   const showMessage = (message) => {
@@ -109,12 +112,18 @@
     signInContainer.replaceChildren();
 
     if (mode === "sign-up") {
+      authCardEyebrow.textContent = "GET STARTED";
+      authCardTitle.textContent = "Create your account";
+      authCardDescription.textContent = "Set up your BriefThread workspace and keep every project decision clear.";
       window.Clerk.mountSignUp(signInContainer, {
         routing: "hash",
         signInUrl: "#/sign-in",
         appearance: clerkAppearance,
       });
     } else {
+      authCardEyebrow.textContent = "YOUR WORKSPACE";
+      authCardTitle.textContent = "Welcome back";
+      authCardDescription.textContent = "Sign in to manage your projects and review client decisions.";
       window.Clerk.mountSignIn(signInContainer, {
         routing: "hash",
         signUpUrl: "#/sign-up",
