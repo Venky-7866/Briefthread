@@ -1,0 +1,146 @@
+import json
+import uuid
+from pathlib import Path
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from .config import FRONTEND_DIR, APP_BASE_URL
+from .database import connect, init_db, now_iso, json_load
+from .schemas import CreateProjectRequest, ClientAnswerRequest, ReviewAnswerRequest
+from .services.analyzer import analyse_message
+from .services.openrouter import AIProviderError
+from .services.brief import compile_brief
+
+app = FastAPI(title="BriefThread API", version="0.1.0", description="Evidence-first project scoping for freelancers")
+
+@app.on_event("startup")
+def startup():
+    init_db()
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "service": "BriefThread"}
+
+@app.post("/api/projects")
+async def create_project(payload: CreateProjectRequest):
+    try:
+        analysis = await analyse_message(payload.message)
+    except AIProviderError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+    project_id = str(uuid.uuid4())
+    title = (payload.title or analysis.get("project_title") or "Untitled project").strip()[:120]
+    questions = analysis.get("questions", [])
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO projects (id,title,original_message,analysis_json,status,created_at) VALUES (?,?,?,?,?,?)",
+            (project_id, title, payload.message, json.dumps(analysis), "analysed", now_iso()),
+        )
+        for index, question in enumerate(questions):
+            conn.execute(
+                "INSERT INTO questions (id,project_id,prompt,rationale,options_json,impact,sort_order) VALUES (?,?,?,?,?,?,?)",
+                (str(uuid.uuid4()), project_id, question["prompt"], question.get("rationale", ""), json.dumps(question.get("options", [])), question.get("impact", "medium"), index),
+            )
+        conn.commit()
+    return get_project(project_id)
+
+def load_project(project_id: str):
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM projects WHERE id=?", (project_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Project not found.")
+        project = dict(row)
+        project["analysis"] = json_load(project.pop("analysis_json"), {})
+        questions = conn.execute("SELECT * FROM questions WHERE project_id=? ORDER BY sort_order", (project_id,)).fetchall()
+        project["questions"] = []
+        for q in questions:
+            item = dict(q)
+            item["options"] = json_load(item.pop("options_json"), [])
+            answers = conn.execute("SELECT id,client_name,answer,status,created_at FROM answers WHERE question_id=? ORDER BY created_at DESC", (item["id"],)).fetchall()
+            item["answers"] = [dict(a) for a in answers]
+            project["questions"].append(item)
+        decisions = conn.execute("SELECT question_id,approved_answer,approved_at FROM decisions WHERE project_id=?", (project_id,)).fetchall()
+        project["decisions"] = [dict(d) for d in decisions]
+        return project
+
+def get_project(project_id: str):
+    project = load_project(project_id)
+    project["share_url"] = f"{APP_BASE_URL}/share/{project_id}"
+    return project
+
+@app.get("/api/projects/{project_id}")
+def read_project(project_id: str):
+    return get_project(project_id)
+
+@app.get("/api/share/{project_id}")
+def read_share(project_id: str):
+    project = load_project(project_id)
+    return {
+        "project_title": project["title"],
+        "summary": project["analysis"].get("summary", ""),
+        "questions": [
+            {"id": q["id"], "prompt": q["prompt"], "rationale": q["rationale"], "options": q["options"], "impact": q["impact"]}
+            for q in project["questions"]
+        ],
+    }
+
+@app.post("/api/share/{project_id}/answers/{question_id}")
+def submit_client_answer(project_id: str, question_id: str, payload: ClientAnswerRequest):
+    project = load_project(project_id)
+    if not any(q["id"] == question_id for q in project["questions"]):
+        raise HTTPException(status_code=404, detail="Question not found.")
+    answer_id = str(uuid.uuid4())
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO answers (id,question_id,answer,client_name,status,created_at) VALUES (?,?,?,?,?,?)",
+            (answer_id, question_id, payload.answer.strip(), payload.client_name.strip() or "Client", "pending", now_iso()),
+        )
+        conn.commit()
+    return {"status": "pending_review", "message": "Your answer has been sent to the freelancer for review."}
+
+@app.post("/api/projects/{project_id}/answers/{answer_id}/review")
+def review_answer(project_id: str, answer_id: str, payload: ReviewAnswerRequest):
+    project = load_project(project_id)
+    with connect() as conn:
+        row = conn.execute(
+            """SELECT a.*, q.id AS qid FROM answers a
+               JOIN questions q ON q.id=a.question_id
+               WHERE a.id=? AND q.project_id=?""",
+            (answer_id, project_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Answer not found.")
+        if payload.approved:
+            approved_answer = (payload.edited_answer or row["answer"]).strip()
+            if not approved_answer:
+                raise HTTPException(status_code=400, detail="Approved answer cannot be empty.")
+            conn.execute(
+                """INSERT INTO decisions (id,project_id,question_id,answer_id,approved_answer,approved_at)
+                   VALUES (?,?,?,?,?,?)
+                   ON CONFLICT(question_id) DO UPDATE SET answer_id=excluded.answer_id,
+                   approved_answer=excluded.approved_answer, approved_at=excluded.approved_at""",
+                (str(uuid.uuid4()), project_id, row["qid"], answer_id, approved_answer, now_iso()),
+            )
+            conn.execute("UPDATE answers SET status='approved' WHERE id=?", (answer_id,))
+        else:
+            conn.execute("UPDATE answers SET status='rejected' WHERE id=?", (answer_id,))
+            conn.execute("DELETE FROM decisions WHERE answer_id=?", (answer_id,))
+        conn.commit()
+    return get_project(project_id)
+
+@app.get("/api/projects/{project_id}/brief")
+def read_brief(project_id: str):
+    project = load_project(project_id)
+    return {"markdown": compile_brief(project, project["questions"], project["decisions"])}
+
+@app.get("/")
+def index():
+    return FileResponse(FRONTEND_DIR / "index.html")
+
+@app.get("/share/{project_id}")
+def share_page(project_id: str):
+    return FileResponse(FRONTEND_DIR / "client.html")
+
+app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
