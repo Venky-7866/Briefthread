@@ -94,6 +94,7 @@ def init_db():
             question_id TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
             answer_id TEXT REFERENCES answers(id) ON DELETE SET NULL,
             client_name TEXT NOT NULL,
+            reviewed_by TEXT NOT NULL DEFAULT 'Freelancer',
             submitted_answer TEXT NOT NULL,
             approved_answer TEXT,
             status TEXT NOT NULL,
@@ -125,6 +126,10 @@ def init_db():
         decision_columns = _columns(conn, "decisions")
         if "version" not in decision_columns:
             conn.execute("ALTER TABLE decisions ADD COLUMN version INTEGER NOT NULL DEFAULT 1")
+
+        history_columns = _columns(conn, "decision_history")
+        if "reviewed_by" not in history_columns:
+            conn.execute("ALTER TABLE decision_history ADD COLUMN reviewed_by TEXT NOT NULL DEFAULT 'Freelancer'")
 
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_questions_project_active "
