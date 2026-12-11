@@ -29,7 +29,7 @@ class _RequestBodyTooLarge(Exception):
 class RequestProtectionMiddleware:
     """Add browser security headers and cap mutating API request bodies."""
 
-    MAX_API_BODY_BYTES = 64 * 1024
+    MAX_API_BODY_BYTES = 128 * 1024
 
     SECURITY_HEADERS = (
         (b"x-content-type-options", b"nosniff"),
