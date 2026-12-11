@@ -135,8 +135,11 @@ def read_share(share_token: str):
 def submit_client_answer(share_token: str, question_id: str, payload: ClientAnswerRequest):
     project_id = resolve_share_project_id(share_token)
     project = load_project(project_id)
-    if not any(q["id"] == question_id for q in project["questions"]):
+    question = next((q for q in project["questions"] if q["id"] == question_id), None)
+    if not question:
         raise HTTPException(status_code=404, detail="Question not found.")
+    if any(answer["status"] in ("pending", "approved") for answer in question["answers"]):
+        raise HTTPException(status_code=409, detail="This question already has an answer awaiting review or an approved decision.")
     answer_id = str(uuid.uuid4())
     with connect() as conn:
         conn.execute(
