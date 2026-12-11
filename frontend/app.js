@@ -98,6 +98,7 @@ $("analyseBtn").addEventListener("click", async () => {
     });
     if (!created.owner_token) throw new Error("The server did not return the project access token. This project cannot be resumed safely.");
     localStorage.setItem("briefthread_owner_" + created.id, created.owner_token);
+    localStorage.setItem("briefthread_active_project", created.id);
     delete created.owner_token;
     activeProject = restoreSharePath(created);
     briefDirty = false;
@@ -598,4 +599,36 @@ $("copyBrief").addEventListener("click", async () => {
     $("copyBrief").textContent = "Select and copy";
   }
 });
+
+async function restorePreviousProject() {
+  let projectId = null;
+  try {
+    projectId = localStorage.getItem("briefthread_active_project");
+  } catch {
+    return;
+  }
+  if (!projectId) return;
+
+  // Set the active id first so api() attaches the matching browser-held owner token.
+  activeProject = {id: projectId};
+  try {
+    const restored = await api("/api/projects/" + encodeURIComponent(projectId));
+    activeProject = restoreSharePath(restored);
+    briefDirty = false;
+    renderProject(activeProject);
+    showWorkspaceNotice(
+      "Your most recent project was restored from this browser. Keep this browser storage available to retain owner access.",
+      "success"
+    );
+  } catch (error) {
+    activeProject = null;
+    showError(
+      "The previous project could not be restored from this browser: " +
+      error.message +
+      " The owner token may be missing or invalid."
+    );
+  }
+}
+
+restorePreviousProject();
 
