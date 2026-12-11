@@ -6,13 +6,18 @@ const esc = (value = "") => String(value).replace(/[&<>"']/g, ch => ({
   "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
 }[ch]));
 
+const ownerTokenForActiveProject = () => {
+  if (!activeProject?.id) return null;
+  return localStorage.getItem("briefthread_owner_" + activeProject.id);
+};
+
 const api = async (url, options = {}) => {
-  const token = await window.BriefThreadAuth.getToken();
+  const ownerToken = ownerTokenForActiveProject();
   const response = await fetch(url, {
     ...options,
     headers: {
       "Content-Type": "application/json",
-      "Authorization": "Bearer " + token,
+      ...(ownerToken ? {"X-Owner-Token": ownerToken} : {}),
       ...(options.headers || {}),
     },
     cache: "no-store",
@@ -80,6 +85,9 @@ $("analyseBtn").addEventListener("click", async () => {
       method:"POST",
       body:JSON.stringify({message:rawMessage, title:$("projectTitle").value.trim() || null}),
     });
+    if (!created.owner_token) throw new Error("The server did not return the project access token. This project cannot be resumed safely.");
+    localStorage.setItem("briefthread_owner_" + created.id, created.owner_token);
+    delete created.owner_token;
     activeProject = restoreSharePath(created);
     briefDirty = false;
     persistProject(activeProject);
