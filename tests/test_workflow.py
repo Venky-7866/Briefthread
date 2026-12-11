@@ -10,7 +10,6 @@ from backend.app.services.rules import map_website_impacts
 @pytest.fixture
 def api_client(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "DATABASE_PATH", str(tmp_path / "briefthread-test.db"))
-    monkeypatch.setattr(database, "DATABASE_URL", "")
 
     async def fake_analyse_message(message):
         ambiguous = map_website_impacts(message, [])
