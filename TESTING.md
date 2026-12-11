@@ -8,7 +8,7 @@ Use Python 3.12 and Node.js 24.
 
 ```bash
 python -m pip install -r requirements.txt
-python -m playwright install --with-deps chromium
+python -m playwright install chromium
 python -m compileall -q backend tests
 pytest -q
 python -m pip install pip-audit
@@ -18,7 +18,7 @@ node --check frontend/client.js
 node --check browser-extension/popup.js
 ```
 
-GitHub Actions runs the same compile, pytest, dependency-audit and JavaScript syntax checks on pushes and pull requests to `main`. The Chromium install enables the real-browser regression test.
+GitHub Actions runs the same compile, pytest, dependency-audit and JavaScript syntax checks on pushes and pull requests to `main`. The Chromium install enables the real-browser regression test. GitHub Actions uses `python -m playwright install --with-deps chromium` on its Ubuntu runner.
 
 ## What the browser test proves
 
@@ -34,7 +34,8 @@ The test exercises this journey through the actual browser UI:
 6. Verify approval creates the correct branch-specific follow-up questions.
 7. Verify the client sees only the active follow-up questions for the approved branch.
 8. Refresh and inspect the editable project brief.
-9. Fail the test on uncaught browser JavaScript exceptions.
+9. Reload the freelancer browser and verify the latest project is restored using its browser-held owner token.
+10. Fail the test on uncaught browser JavaScript exceptions.
 
 This test validates local browser interaction and the manual fallback. It does **not** prove live OpenRouter model quality, external network reliability, production traffic capacity, or the state of the deployed Render service.
 
