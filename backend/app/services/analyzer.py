@@ -50,12 +50,18 @@ def _ensure_calendar_deadline(data: dict, message: str) -> None:
         })
 
     questions = data.setdefault("questions", [])
-    has_date_question = any(
-        "date" in str(question.get("prompt", "")).casefold()
-        or "deadline" in str(question.get("prompt", "")).casefold()
+    has_launch_date_question = any(
+        "deadline" in str(question.get("prompt", "")).casefold()
+        or (
+            "date" in str(question.get("prompt", "")).casefold()
+            and any(
+                term in str(question.get("prompt", "")).casefold()
+                for term in ("website", "site", "launch", "ready", "delivery")
+            )
+        )
         for question in questions
     )
-    if not has_date_question:
+    if not has_launch_date_question:
         questions.append({
             "prompt": "What calendar date should the website be ready for?",
             "rationale": (
