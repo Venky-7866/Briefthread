@@ -284,8 +284,11 @@ function renderReceipts(project) {
     !decisions.some(decision => decision.question_id === question.id)
   );
   const history = project.decision_history || [];
+  const clientMessages = (project.questions || []).flatMap(question =>
+    (question.answers || []).map(answer => ({...answer, question_prompt: question.prompt}))
+  ).sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")));
 
-  if (!decisions.length && !history.length) {
+  if (!decisions.length && !history.length && !clientMessages.length) {
     $("receiptList").innerHTML = empty("No decision receipts yet. Client responses appear here only after freelancer approval.");
     return;
   }
@@ -342,6 +345,17 @@ function renderReceipts(project) {
       '<button class="small-btn" data-reopen="' + esc(question.id) + '">Reopen decision</button></div></article>';
   }).join("");
 
+  const messageTimeline = clientMessages.length
+    ? '<section class="decision-history"><h3>Client message timeline</h3>' +
+      clientMessages.map(item =>
+        '<article class="history-item"><strong>' +
+        esc(item.client_name || "Client") + ' · ' + esc(formatHistoryTime(item.created_at)) +
+        ' · ' + esc(item.status || "submitted") + '</strong><p><b>In response to:</b> ' +
+        esc(item.question_prompt) + '\\n\\n' + esc(item.answer) +
+        '</p></article>'
+      ).join("") + '</section>'
+    : "";
+
   const historical = history.filter(item =>
     !decisions.some(decision => decision.question_id === item.question_id && decision.answer_id === item.answer_id)
   ).map(item => {
@@ -351,7 +365,7 @@ function renderReceipts(project) {
       esc(item.client_name + ": " + item.submitted_answer) + '</p><small>Submitted ' + esc(formatHistoryTime(item.created_at)) + ' · reviewed ' + esc(formatHistoryTime(item.reviewed_at)) + ' by ' + esc(item.reviewed_by || "Freelancer") + '</small></article>';
   }).join("");
 
-  $("receiptList").innerHTML = (currentReceipts || "") + (historical
+  $("receiptList").innerHTML = messageTimeline + (currentReceipts || "") + (historical
     ? '<section class="decision-history"><h3>Decision history</h3>' + historical + '</section>'
     : '');
   $("receiptList").querySelectorAll("[data-reopen]").forEach(button =>
