@@ -58,7 +58,7 @@ function renderReceipts(project){
     const question=(project.questions||[]).find(q=>q.id===decision.question_id);
     if(!question)return "";
     const ambiguity=(project.analysis.ambiguous||[]).find(item=>question.prompt.toLowerCase().includes(item.phrase.toLowerCase()));
-    const quote=ambiguity?.source_quote||"See the preserved original client request below.";
+    const quote=ambiguity?.source_quote||project.original_message;
     let impact="The approved answer has not been automatically mapped to a specific interpretation. Confirm affected deliverables before estimating.";
     if(ambiguity){
       const matched=(ambiguity.interpretations||[]).find(option=>
