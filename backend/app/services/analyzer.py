@@ -39,7 +39,7 @@ async def analyse_message(message: str) -> dict:
     confirmed = []
     for item in result.confirmed:
         quote_is_exact = bool(item.source_quote and item.source_quote in message)
-        claim_is_verbatim = bool(item.text and item.text.casefold() in item.source_quote.casefold())
+        claim_is_verbatim = bool(item.text and item.text in item.source_quote)
         if quote_is_exact and claim_is_verbatim:
             confirmed.append(item)
         else:
@@ -55,7 +55,7 @@ async def analyse_message(message: str) -> dict:
     grounded_ambiguities = []
     for item in result.ambiguous:
         quote_is_exact = bool(item.source_quote and item.source_quote in message)
-        phrase_is_grounded = bool(item.phrase and item.phrase.casefold() in item.source_quote.casefold())
+        phrase_is_grounded = bool(item.phrase and item.phrase in item.source_quote)
         if quote_is_exact and phrase_is_grounded:
             grounded_ambiguities.append(item)
     result.ambiguous = grounded_ambiguities
@@ -102,3 +102,59 @@ async def analyse_message(message: str) -> dict:
     priority_order = {"high": 0, "medium": 1, "low": 2}
     data["questions"].sort(key=lambda question: priority_order[question["impact"]])
     return data
+
+
+def manual_fallback_analysis(message: str) -> dict:
+    """Create a transparent non-AI starting point when the model provider is unavailable."""
+    mapped = map_website_impacts(message, [])
+    questions = []
+    for ambiguity in mapped:
+        questions.append({
+            "prompt": f"What do you mean by “{ambiguity['phrase']}”?",
+            "rationale": ambiguity["why_it_matters"],
+            "options": [
+                option["label"] + ": " + option["meaning"]
+                for option in ambiguity.get("interpretations", [])
+            ],
+            "impact": "high",
+        })
+
+    if not questions:
+        questions = [
+            {
+                "prompt": "Which pages and user workflows must the website support?",
+                "rationale": "This information must be supplied and reviewed manually because AI analysis is unavailable.",
+                "options": [],
+                "impact": "medium",
+            },
+            {
+                "prompt": "What calendar date should the website be ready for?",
+                "rationale": "A specific date is needed for delivery planning; descriptive wording is not a calendar deadline.",
+                "options": [],
+                "impact": "high",
+            },
+        ]
+
+    priority_order = {"high": 0, "medium": 1, "low": 2}
+    for question in questions:
+        question["impact"] = question_priority(question)
+    questions.sort(key=lambda question: priority_order[question["impact"]])
+
+    return {
+        "project_title": "Website project",
+        "summary": (
+            "Manual fallback is active because the AI provider is unavailable. "
+            "The original request is preserved, no requirements have been marked confirmed, "
+            "and all analysis must be reviewed and completed manually before scope is agreed."
+        ),
+        "confirmed": [],
+        "ambiguous": mapped,
+        "missing": [],
+        "conflicts": [],
+        "questions": questions,
+        "analysis_mode": "manual_fallback",
+        "analysis_warning": (
+            "AI analysis was unavailable. No AI-generated requirement has been marked confirmed. "
+            "Review the original message and every suggested branch manually."
+        ),
+    }
