@@ -8,7 +8,7 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from .config import FRONTEND_DIR, APP_BASE_URL
+from .config import FRONTEND_DIR
 from .database import connect, init_db, now_iso, json_load
 from .schemas import (
     ClientAnswerRequest,
@@ -274,7 +274,6 @@ async def create_project(payload: CreateProjectRequest, response: Response):
     created["owner_token"] = owner_token
     # The browser combines this path with its own origin, avoiding a stale hard-coded host.
     created["share_path"] = f"/share/{share_token}"
-    created["share_url"] = f"{APP_BASE_URL.rstrip('/')}{created['share_path']}"
     return created
 
 
@@ -699,10 +698,7 @@ def rotate_share_link(
         conn.commit()
     response.headers["Cache-Control"] = "no-store"
     share_path = f"/share/{share_token}"
-    return {
-        "share_path": share_path,
-        "share_url": f"{APP_BASE_URL.rstrip('/')}{share_path}",
-    }
+    return {"share_path": share_path}
 
 
 @app.get("/api/projects/{project_id}/brief")
