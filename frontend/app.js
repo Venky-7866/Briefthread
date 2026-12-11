@@ -367,10 +367,27 @@ async function removeQuestion(questionId) {
   }
 }
 
+function formatBriefForEditing(markdown) {
+  return String(markdown || "")
+    .replace(/^#{1,6}\\s+/gm, "")
+    .replace(/^>\\s?/gm, "")
+    .replace(/^\\s*[-*_]{3,}\\s*$/gm, "")
+    .replace(/^\\s*[-*+]\\s+/gm, "• ")
+    .replace(/^\\s*[-*+]\\s+\\[ \\]\\s+/gm, "☐ ")
+    .replace(/^\\s*[-*+]\\s+\\[x\\]\\s+/gim, "☑ ")
+    .replace(/\\*\\*(.*?)\\*\\*/g, "$1")
+    .replace(/__(.*?)__/g, "$1")
+    .replace(/\\*(.*?)\\*/g, "$1")
+    .replace(/_(.*?)_/g, "$1")
+    .replace(/\\[(.*?)\\]\\((https?:\\/\\/[^)]+)\\)/g, "$1 ($2)")
+    .replace(/\\n{3,}/g, "\\n\\n")
+    .trim();
+}
+
 async function loadBrief() {
   if (!activeProject) return;
   try {
-    $("briefOutput").value = (await api("/api/projects/" + activeProject.id + "/brief")).markdown;
+    $("briefOutput").value = formatBriefForEditing((await api("/api/projects/" + activeProject.id + "/brief")).markdown);
   } catch (error) {
     $("briefOutput").value = "Could not load brief: " + error.message;
   }
