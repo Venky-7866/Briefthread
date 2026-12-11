@@ -9,7 +9,7 @@
 ## Render setup
 
 1. Create a Render Web Service from `Venky-7866/Briefthread`.
-2. Select the `main` branch after the Round 2 pull request has been reviewed and merged.
+2. Select the `main` branch.
 3. Build command: `pip install -r requirements.txt`.
 4. Start command: `uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT`.
 5. Set environment variables:
