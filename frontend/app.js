@@ -369,18 +369,18 @@ async function removeQuestion(questionId) {
 
 function formatBriefForEditing(markdown) {
   return String(markdown || "")
-    .replace(/^#{1,6}\\s+/gm, "")
-    .replace(/^>\\s?/gm, "")
-    .replace(/^\\s*[-*_]{3,}\\s*$/gm, "")
-    .replace(/^\\s*[-*+]\\s+\\[ \\]\\s+/gm, "☐ ")
-    .replace(/^\\s*[-*+]\\s+\\[x\\]\\s+/gim, "☑ ")
-    .replace(/^\\s*[-*+]\\s+/gm, "• ")
-    .replace(/\\*\\*(.*?)\\*\\*/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^>\s?/gm, "")
+    .replace(/^\s*[-*_]{3,}\s*$/gm, "")
+    .replace(/^\s*[-*+]\s+\[ \]\s+/gm, "☐ ")
+    .replace(/^\s*[-*+]\s+\[x\]\s+/gim, "☑ ")
+    .replace(/^\s*[-*+]\s+/gm, "• ")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
     .replace(/__(.*?)__/g, "$1")
-    .replace(/\\*(.*?)\\*/g, "$1")
+    .replace(/\*(.*?)\*/g, "$1")
     .replace(/_(.*?)_/g, "$1")
-    .replace(/\\[(.*?)\\]\\((https?:\\/\\/[^)]+)\\)/g, "$1 ($2)")
-    .replace(/\\n{3,}/g, "\\n\\n")
+    .replace(/\[(.*?)\]\((https?:\/\/[^)]+)\)/g, "$1 ($2)")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
