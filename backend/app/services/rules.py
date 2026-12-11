@@ -110,9 +110,9 @@ def map_website_impacts(message: str, ai_ambiguities: list[dict]) -> list[dict]:
             mapped.append({**item, "mapping_source": "ai_candidate"})
     return mapped
 
-def follow_up_questions_for_selection(phrase: str, selected_answer: str) -> list[dict]:
-    """Return only the follow-up questions for a recognised, approved branch choice."""
-    normalised_phrase = phrase.casefold()
+def get_branch_selection(phrase: str, selected_answer: str) -> dict | None:
+    """Return the deterministic branch selected by an explicitly approved answer."""
+    normalised_phrase = phrase.casefold().strip()
     for rule in WEBSITE_DECISION_RULES:
         matches_rule = (
             rule["phrase"].casefold() in normalised_phrase
@@ -123,5 +123,11 @@ def follow_up_questions_for_selection(phrase: str, selected_answer: str) -> list
             continue
         for option in rule["options"]:
             if selected_answer.strip().casefold().startswith(option["label"].casefold()):
-                return option.get("follow_up_questions", [])
-    return []
+                return option
+    return None
+
+
+def follow_up_questions_for_selection(phrase: str, selected_answer: str) -> list[dict]:
+    """Return only the follow-up questions for a recognised, approved branch choice."""
+    selection = get_branch_selection(phrase, selected_answer)
+    return selection.get("follow_up_questions", []) if selection else []
