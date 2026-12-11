@@ -11,8 +11,9 @@ An evidence-first project-scoping workspace for freelancers, initially focused o
 5. Map each interpretation to deliverables, dependencies and effort using the website-project rule library.
 6. Share clarification questions through a random client link.
 7. Let the client select a proposed interpretation or provide another answer. Answers remain pending until the freelancer reviews them.
-8. Activate only the selected branch's dependent questions after freelancer approval; unselected branch questions are not activated.
-9. Generate an editable brief from source evidence and approved decisions. Unresolved items remain open or marked "To be confirmed".
+8. Activate only the selected branch's dependent questions after freelancer approval; unselected branch questions are retired.
+9. Let the freelancer edit or remove poor clarification suggestions. Reopening a decision retires the previous branch and preserves its versioned history.
+10. Generate an editable brief from source evidence and approved decisions, including the selected branch's acceptance criteria. Unresolved items remain open or marked "To be confirmed".
 
 ## Stack
 
@@ -23,7 +24,7 @@ An evidence-first project-scoping workspace for freelancers, initially focused o
 - Decision logic: deterministic Python website-project rules and JSON data
 - Storage: SQLite, as selected in the Round 1 architecture
 - Hosting: one Render Web Service for the frontend and backend
-- Tests: Pytest and GitHub Actions
+- Tests: Pytest, SQLite migration tests and GitHub Actions
 
 ## Local setup
 
@@ -48,6 +49,8 @@ See [DEPLOYMENT.md](DEPLOYMENT.md). The planned deployment is one Render Web Ser
 - Alternative interpretations are presented as possibilities; deterministic rules map their scope impacts.
 - Client answers are never approved automatically.
 - Only freelancer-approved decisions enter the approved scope in the brief.
+- Decision receipts record the client response, freelancer review actor, status and version.
+- Poor suggested questions can be edited or removed; reopening an approved branch retires its old dependent questions.
 - Freelancer-only project actions require the owner token. Client links use revocable random tokens; replacing a link invalidates the previous one.
 - This MVP focuses on website-development scoping. It is not a CRM, invoicing, contract-signing or autonomous messaging platform. It does not monitor inboxes.
 - This is a hackathon MVP, not production-ready multi-tenant software. Use synthetic data for judging and do not claim production readiness.

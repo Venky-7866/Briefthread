@@ -79,15 +79,22 @@ async def analyse_message(message: str) -> dict:
             }))
     result.conflicts = grounded_conflicts
 
-    result.missing = [
-        item.model_copy(update={
-            "source_start": message.find(item.source_quote),
-            "source_end": message.find(item.source_quote) + len(item.source_quote),
-        })
-        if item.source_quote and item.source_quote in message
-        else item.model_copy(update={"source_start": None, "source_end": None})
-        for item in result.missing
-    ]
+    grounded_missing = []
+    for item in result.missing:
+        if item.source_quote and item.source_quote in message:
+            source_start = message.find(item.source_quote)
+            grounded_missing.append(item.model_copy(update={
+                "source_start": source_start,
+                "source_end": source_start + len(item.source_quote),
+            }))
+        else:
+            # A non-existent quote must never be displayed as evidence.
+            grounded_missing.append(item.model_copy(update={
+                "source_quote": "",
+                "source_start": None,
+                "source_end": None,
+            }))
+    result.missing = grounded_missing
 
     mapped = map_website_impacts(message, [item.model_dump() for item in result.ambiguous])
     data = result.model_dump()

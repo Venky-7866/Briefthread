@@ -11,9 +11,13 @@ async def _complete_json(system_prompt: str, user_prompt: str) -> dict:
     headers = {
         "Authorization": f"Bearer {OPENROUTER_API_KEY}",
         "Content-Type": "application/json",
-        "HTTP-Referer": OPENROUTER_SITE_URL,
-        "X-Title": OPENROUTER_APP_NAME,
     }
+    # OpenRouter accepts these discovery headers as optional metadata. Do not
+    # send a guessed localhost or stale deployment URL when none is configured.
+    if OPENROUTER_SITE_URL:
+        headers["HTTP-Referer"] = OPENROUTER_SITE_URL
+    if OPENROUTER_APP_NAME:
+        headers["X-Title"] = OPENROUTER_APP_NAME
     payload = {
         "model": OPENROUTER_MODEL,
         "temperature": 0.1,

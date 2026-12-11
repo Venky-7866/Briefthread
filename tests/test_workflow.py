@@ -260,3 +260,81 @@ def test_freelancer_can_edit_and_remove_a_question(api_client):
     removed_question = next(q for q in removed.json()["questions"] if q["id"] == question["id"])
     assert removed_question["active"] == 0
     assert api_client.get(f"/api/share/{created['share_token']}").json()["questions"] == []
+
+
+def test_editing_root_question_keeps_deterministic_branch_activation(api_client):
+    created = create_project(api_client)
+    project_id = created["id"]
+    share_token = created["share_token"]
+    owner_headers = {"X-Owner-Token": created["owner_token"]}
+    project = api_client.get(f"/api/projects/{project_id}", headers=owner_headers).json()
+    root = project["questions"][0]
+
+    edited = api_client.patch(
+        f"/api/projects/{project_id}/questions/{root['id']}",
+        headers=owner_headers,
+        json={
+            "prompt": "Which customer ordering process should the bakery use?",
+            "rationale": "The choice changes deliverables and effort.",
+            "options": ["This client-edited list must not replace rule options."],
+            "impact": "high",
+        },
+    )
+    assert edited.status_code == 200
+    client_question = api_client.get(f"/api/share/{share_token}").json()["questions"][0]
+    assert client_question["prompt"] == "Which customer ordering process should the bakery use?"
+    assert len(client_question["options"]) == 3
+    assert client_question["options"][0].startswith("A — Enquiry only")
+
+    manual = next(
+        option for option in client_question["options"]
+        if option.startswith("B — Manual order request")
+    )
+    assert submit_client_answer(api_client, share_token, client_question, manual).status_code == 200
+    pending = api_client.get(f"/api/projects/{project_id}", headers=owner_headers).json()
+    answer = next(q for q in pending["questions"] if q["id"] == root["id"])["answers"][0]
+    approved = approve_answer(api_client, project_id, owner_headers, root["id"], answer["id"])
+    active_children = [
+        q for q in approved["questions"]
+        if q["active"] and q.get("branch_phrase") == "order online"
+        and q.get("branch_label") == "B — Manual order request"
+    ]
+    assert len(active_children) == 3
+
+
+def test_ai_provider_failure_uses_transparent_manual_fallback_on_create_and_share(api_client, monkeypatch):
+    async def provider_unavailable(message):
+        raise main.AIProviderError("Provider is not available.")
+
+    monkeypatch.setattr(main, "analyse_message", provider_unavailable)
+    created = create_project(
+        api_client,
+        "Build a bakery website and let customers order online.",
+    )
+    owner_headers = {"X-Owner-Token": created["owner_token"]}
+    project = api_client.get(
+        f"/api/projects/{created['id']}",
+        headers=owner_headers,
+    ).json()
+    assert project["analysis"]["analysis_mode"] == "manual_fallback"
+    assert project["analysis"]["confirmed"] == []
+
+    client_view = api_client.get(f"/api/share/{created['share_token']}").json()
+    assert client_view["analysis_mode"] == "manual_fallback"
+    assert "AI analysis was unavailable" in client_view["analysis_warning"]
+    assert len(client_view["questions"][0]["options"]) == 3
+
+
+def test_invalid_model_schema_uses_manual_fallback_instead_of_returning_502(api_client, monkeypatch):
+    async def malformed_model_response(message):
+        raise ValueError("Malformed model response.")
+
+    monkeypatch.setattr(main, "analyse_message", malformed_model_response)
+    response = api_client.post(
+        "/api/projects",
+        json={"message": "Build a bakery website and let customers order online."},
+    )
+    assert response.status_code == 200
+    project = response.json()
+    assert project["analysis"]["analysis_mode"] == "manual_fallback"
+    assert project["analysis"]["confirmed"] == []

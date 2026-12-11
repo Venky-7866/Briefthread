@@ -109,3 +109,29 @@ def test_rule_mapping_returns_an_exact_original_source_span():
     branch = result[0]
     assert message[branch["source_start"]:branch["source_end"]] == branch["source_quote"]
     assert message[branch["source_start"]:branch["source_end"]].find(branch["phrase"]) >= 0
+
+
+def test_unverified_missing_quote_is_not_rendered_as_source_evidence(monkeypatch):
+    async def fake_complete_json(system_prompt, user_prompt):
+        return {
+            "project_title": "Bakery site",
+            "summary": "Candidate summary.",
+            "confirmed": [],
+            "ambiguous": [],
+            "missing": [{
+                "text": "Payment provider",
+                "source_quote": "The client has chosen Stripe.",
+                "explanation": "Payment provider was not specified.",
+                "status": "missing",
+            }],
+            "conflicts": [],
+            "questions": [],
+        }
+
+    monkeypatch.setattr(analyzer, "complete_json", fake_complete_json)
+    result = asyncio.run(analyzer.analyse_message("Build a bakery website with online ordering."))
+    missing = result["missing"][0]
+    assert missing["text"] == "Payment provider"
+    assert missing["source_quote"] == ""
+    assert missing["source_start"] is None
+    assert missing["source_end"] is None
