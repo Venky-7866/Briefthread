@@ -43,7 +43,7 @@ def create_project(api_client, message="Build a bakery website and let customers
     response = api_client.post("/api/projects", json={"message": message})
     assert response.status_code == 200
     project = response.json()
-    project["share_token"] = urlparse(project["share_url"]).path.split("/")[-1]
+    project["share_token"] = project["share_path"].split("/")[-1]
     return project
 
 
@@ -199,7 +199,7 @@ def test_client_share_link_is_revocable(api_client):
         headers=owner_headers,
     )
     assert rotated.status_code == 200
-    new_token = urlparse(rotated.json()["share_url"]).path.split("/")[-1]
+    new_token = rotated.json()["share_path"].split("/")[-1]
     assert new_token != old_token
     assert api_client.get(f"/api/share/{old_token}").status_code == 404
     assert api_client.get(f"/api/share/{new_token}").status_code == 200
