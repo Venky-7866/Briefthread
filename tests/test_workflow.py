@@ -363,7 +363,7 @@ def test_oversized_api_request_is_rejected_before_project_creation(api_client):
         headers={"Content-Type": "application/json"},
     )
     assert response.status_code == 413
-    assert "64 KiB" in response.json()["detail"]
+    assert "128 KiB" in response.json()["detail"]
 
 
 def test_health_endpoint_checks_database_and_reports_storage_mode(api_client):
