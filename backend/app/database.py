@@ -54,7 +54,7 @@ def init_db():
     statements = [
         """CREATE TABLE IF NOT EXISTS projects (
             id TEXT PRIMARY KEY, title TEXT NOT NULL, original_message TEXT NOT NULL,
-            analysis_json TEXT NOT NULL, owner_token_hash TEXT NOT NULL,
+            analysis_json TEXT NOT NULL, owner_token_hash TEXT NOT NULL, share_token_hash TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'analysed', created_at TEXT NOT NULL
         )""",
         """CREATE TABLE IF NOT EXISTS questions (
@@ -88,6 +88,8 @@ def init_db():
             names = {row["name"] for row in columns}
         if "owner_token_hash" not in names:
             conn.execute("ALTER TABLE projects ADD COLUMN owner_token_hash TEXT")
+        if "share_token_hash" not in names:
+            conn.execute("ALTER TABLE projects ADD COLUMN share_token_hash TEXT")
         conn.commit()
 
 def row_dict(row):
