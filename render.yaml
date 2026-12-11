@@ -17,3 +17,5 @@ services:
         value: BriefThread
       - key: APP_BASE_URL
         value: https://briefthread.onrender.com
+      - key: DATABASE_URL
+        sync: false
