@@ -200,18 +200,6 @@ a { color: inherit; }
 #clerkSignIn { width: 100%; min-width: 0; }
 #clerkSignIn > * { max-width: 100%; }
 .auth-error:empty { display: none; }
-.auth-footnote {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  margin: 18px 0 0;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 1.55;
-}
-.auth-footnote span { color: var(--green); font-size: 13px; font-weight: 800; }
 
 /* Workspace intro and original request intake */
 .hero { padding: 62px 0 30px; }
@@ -715,3 +703,12 @@ footer span:first-child { color: #66738a; font-weight: 700; }
   background: linear-gradient(135deg, #293da9, #465bd7) !important;
   box-shadow: 0 9px 19px rgba(55, 75, 155, .23) !important;
 }
+
+
+/* Keep Clerk sign-in and sign-up surfaces visually consistent inside the same BriefThread card. */
+#clerkSignIn .cl-rootBox,
+#clerkSignIn .cl-card,
+#clerkSignIn .cl-signIn-root,
+#clerkSignIn .cl-signUp-root { width: 100%; max-width: 100%; }
+#clerkSignIn .cl-card { box-shadow: none; border: 0; padding: 0; background: transparent; }
+#clerkSignIn .cl-footer { background: transparent; }
