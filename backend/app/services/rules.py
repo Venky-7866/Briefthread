@@ -42,8 +42,10 @@ WEBSITE_DECISION_RULES = [
         "phrase": "order online",
         "question_overlap_terms": [
             "order online", "online order", "ordering", "order request", "orders", "checkout",
-            "shopping cart", "cart", "payment", "pay", "enquiry", "pickup", "delivery",
-            "availability", "inventory", "stock", "fulfilment", "fulfillment", "manual confirmation",
+            "order confirmation", "confirmation method", "preferred method", "order process",
+            "ordering method", "ordering process", "shopping cart", "cart", "payment", "pay",
+            "enquiry", "pickup", "delivery", "availability", "inventory", "stock",
+            "fulfilment", "fulfillment", "manual confirmation",
         ],
         "options": [
             {

@@ -205,6 +205,7 @@ def test_ai_questions_already_covered_by_order_branch_are_removed(monkeypatch):
                 {"prompt": "What do you mean by order online?", "rationale": "Choose a workflow.", "options": [], "impact": "high"},
                 {"prompt": "Should customers pay online when placing orders?", "rationale": "Payment changes ordering scope.", "options": [], "impact": "high"},
                 {"prompt": "Should customers use a cart and checkout?", "rationale": "Checkout changes deliverables.", "options": [], "impact": "high"},
+                {"prompt": "What is the preferred method for order confirmation?", "rationale": "Clarifying the order process changes the workflow.", "options": [], "impact": "high"},
                 {"prompt": "Which brand colours should the website use?", "rationale": "Visual direction needs clarification.", "options": [], "impact": "low"},
             ],
         }
@@ -219,6 +220,7 @@ def test_ai_questions_already_covered_by_order_branch_are_removed(monkeypatch):
     assert any("brand colours" in prompt.casefold() for prompt in prompts)
     assert not any("pay online" in prompt.casefold() for prompt in prompts)
     assert not any("cart and checkout" in prompt.casefold() for prompt in prompts)
+    assert not any("preferred method for order confirmation" in prompt.casefold() for prompt in prompts)
 
 
 
