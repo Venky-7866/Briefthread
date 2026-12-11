@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 from urllib.parse import urlparse
 
 import pytest
@@ -372,3 +374,18 @@ def test_health_endpoint_checks_database_and_reports_storage_mode(api_client):
     assert response.json()["status"] == "ok"
     assert response.json()["database"] == "connected"
     assert response.json()["storage_mode"] == "local_sqlite"
+
+
+def test_selected_message_extension_has_minimal_permissions_and_no_host_access():
+    root = Path(__file__).resolve().parents[1]
+    manifest = json.loads((root / "browser-extension" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["manifest_version"] == 3
+    assert set(manifest["permissions"]) == {"activeTab", "scripting", "clipboardWrite"}
+    assert "host_permissions" not in manifest
+    assert manifest["action"]["default_popup"] == "popup.html"
+
+    popup_script = (root / "browser-extension" / "popup.js").read_text(encoding="utf-8")
+    assert "chrome.scripting.executeScript" in popup_script
+    assert "navigator.clipboard.writeText" in popup_script
+    assert "fetch(" not in popup_script
+    assert "XMLHttpRequest" not in popup_script
