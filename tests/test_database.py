@@ -90,3 +90,30 @@ def test_legacy_sqlite_database_migrates_without_losing_project_data(tmp_path, m
         assert decision["approved_answer"] == "Manual order request"
         assert decision["version"] == 1
         assert "reviewed_by" in history_columns
+
+def test_turso_connection_does_not_issue_sqlite_pragmas(monkeypatch):
+    class FakeRemoteConnection:
+        def __init__(self):
+            self.executed = []
+
+        def execute(self, query, params=()):
+            self.executed.append(query)
+            return object()
+
+        def close(self):
+            pass
+
+    fake_raw = FakeRemoteConnection()
+    fake_libsql = type("FakeLibsql", (), {
+        "connect": staticmethod(lambda **kwargs: fake_raw)
+    })
+
+    import sys
+    monkeypatch.setitem(sys.modules, "libsql", fake_libsql)
+    monkeypatch.setattr(database, "TURSO_DATABASE_URL", "libsql://example.turso.io")
+    monkeypatch.setattr(database, "TURSO_AUTH_TOKEN", "test-token")
+
+    connection = database.connect()
+
+    assert connection.raw is fake_raw
+    assert fake_raw.executed == []
