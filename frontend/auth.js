@@ -5,6 +5,8 @@
   const authCardEyebrow = document.getElementById("authCardEyebrow");
   const authCardTitle = document.getElementById("authCardTitle");
   const authCardDescription = document.getElementById("authCardDescription");
+  const authSwitchPrompt = document.getElementById("authSwitchPrompt");
+  const authSwitchLink = document.getElementById("authSwitchLink");
   const protectedSections = [...document.querySelectorAll("[data-auth-required]")];
 
   const showMessage = (message) => {
@@ -106,6 +108,9 @@
 
   function renderAuthComponent() {
     const mode = currentAuthMode();
+    authSwitchPrompt.textContent = mode === "sign-up" ? "Already have an account?" : "New to BriefThread?";
+    authSwitchLink.textContent = mode === "sign-up" ? "Sign in" : "Create an account";
+    authSwitchLink.href = mode === "sign-up" ? "#/sign-in" : "#/sign-up";
     if (mountedAuthMode === mode) return;
 
     unmountAuthComponent();
@@ -175,6 +180,12 @@
       window.Clerk.addListener(update);
       window.addEventListener("hashchange", () => {
         if (!window.Clerk.user) renderAuthComponent();
+      });
+      authSwitchLink.addEventListener("click", (event) => {
+        event.preventDefault();
+        const nextHash = currentAuthMode() === "sign-up" ? "#/sign-in" : "#/sign-up";
+        if (window.location.hash === nextHash) renderAuthComponent();
+        else window.location.hash = nextHash;
       });
       update({user: window.Clerk.user});
     } catch (error) {
