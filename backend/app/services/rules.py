@@ -71,7 +71,8 @@ HIGH_PRIORITY_TERMS = (
     "order", "payment", "checkout", "booking", "delivery", "shipping",
     "fulfilment", "fulfillment", "inventory", "stock", "deadline", "launch",
     "login", "authentication", "integration", "refund", "tax", "availability",
-    "schedule", "confirmation", "account",
+    "schedule", "confirmation", "account", "deadline", "timeline", "calendar date",
+    "launch date", "ready by", "when should", "quickly", "urgent", "soon",
 )
 MEDIUM_PRIORITY_TERMS = (
     "product", "catalogue", "catalog", "form", "notification", "contact",
