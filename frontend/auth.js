@@ -117,7 +117,7 @@
       authCardDescription.textContent = "Set up your BriefThread workspace and keep every project decision clear.";
       window.Clerk.mountSignUp(signInContainer, {
         routing: "hash",
-        signInUrl: "#/sign-in",
+        signInUrl: `${window.location.origin}/#/sign-in`,
         appearance: clerkAppearance,
       });
     } else {
@@ -126,7 +126,7 @@
       authCardDescription.textContent = "Sign in to manage your projects and review client decisions.";
       window.Clerk.mountSignIn(signInContainer, {
         routing: "hash",
-        signUpUrl: "#/sign-up",
+        signUpUrl: `${window.location.origin}/#/sign-up`,
         appearance: clerkAppearance,
       });
     }
