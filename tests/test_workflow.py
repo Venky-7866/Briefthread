@@ -338,3 +338,37 @@ def test_invalid_model_schema_uses_manual_fallback_instead_of_returning_502(api_
     project = response.json()
     assert project["analysis"]["analysis_mode"] == "manual_fallback"
     assert project["analysis"]["confirmed"] == []
+
+
+def test_security_headers_and_client_share_pages_are_protected(api_client):
+    homepage = api_client.get("/")
+    assert homepage.status_code == 200
+    assert homepage.headers["x-content-type-options"] == "nosniff"
+    assert homepage.headers["x-frame-options"] == "DENY"
+    assert homepage.headers["referrer-policy"] == "no-referrer"
+    assert "frame-ancestors 'none'" in homepage.headers["content-security-policy"]
+    assert "script-src 'self'" in homepage.headers["content-security-policy"]
+
+    share_page = api_client.get("/share/" + "a" * 43)
+    assert share_page.status_code == 200
+    assert share_page.headers["cache-control"] == "no-store"
+    assert share_page.headers["referrer-policy"] == "no-referrer"
+
+
+def test_oversized_api_request_is_rejected_before_project_creation(api_client):
+    body = b'{"message":"' + b"x" * main.RequestProtectionMiddleware.MAX_API_BODY_BYTES + b'"}'
+    response = api_client.post(
+        "/api/projects",
+        content=body,
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 413
+    assert "64 KiB" in response.json()["detail"]
+
+
+def test_health_endpoint_checks_database_and_reports_storage_mode(api_client):
+    response = api_client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+    assert response.json()["database"] == "connected"
+    assert response.json()["storage_mode"] == "local_sqlite"
