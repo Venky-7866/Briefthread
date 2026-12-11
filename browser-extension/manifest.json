@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "BriefThread Selected Message",
+  "version": "1.0.0",
+  "description": "Capture text you select on a page and manually move it into BriefThread.",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "scripting", "clipboardWrite"],
+  "action": {
+    "default_title": "Capture selected text for BriefThread",
+    "default_popup": "popup.html"
+  }
+}
