@@ -343,3 +343,18 @@ def test_order_evidence_quote_includes_complete_ambiguity_sentence():
         "through checkout."
     )
     assert message[branch["source_start"]:branch["source_end"]] == branch["source_quote"]
+
+
+
+def test_order_evidence_quote_starts_at_sentence_containing_decision_phrase():
+    message = (
+        "Hi, I run a small bakery. We need a website to display cakes. "
+        "Customers should order online, but checkout versus manual confirmation is undecided. "
+        "Please include a contact form."
+    )
+    branch = map_website_impacts(message, [])[0]
+
+    assert branch["source_quote"] == (
+        "Customers should order online, but checkout versus manual confirmation is undecided."
+    )
+    assert message[branch["source_start"]:branch["source_end"]] == branch["source_quote"]

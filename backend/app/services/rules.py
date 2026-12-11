@@ -250,7 +250,8 @@ def map_website_impacts(message: str, ai_ambiguities: list[dict]) -> list[dict]:
             message.rfind("!", 0, start),
             message.rfind("?", 0, start),
         ) + 1
-        sentence_start = len(message[:sentence_start]) - len(message[:sentence_start].lstrip())
+        while sentence_start < len(message) and message[sentence_start].isspace():
+            sentence_start += 1
         sentence_ends = [
             position + 1
             for punctuation in (".", "!", "?")
