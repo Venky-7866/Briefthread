@@ -1,5 +1,5 @@
 from pydantic import ValidationError
-from ..schemas import AnalysisResult
+from ..schemas import AnalysisResult, EvidenceFinding
 from .llm import complete_json
 from .rules import map_website_impacts, question_priority
 
@@ -41,14 +41,18 @@ async def analyse_message(message: str) -> dict:
         quote_is_exact = bool(item.source_quote and item.source_quote in message)
         claim_is_verbatim = bool(item.text and item.text in item.source_quote)
         if quote_is_exact and claim_is_verbatim:
-            confirmed.append(item)
+            source_start = message.find(item.source_quote)
+            confirmed.append(item.model_copy(update={
+                "source_start": source_start,
+                "source_end": source_start + len(item.source_quote),
+            }))
         else:
-            result.missing.append({
-                "text": item.text,
-                "source_quote": "",
-                "explanation": "The proposed requirement was not copied verbatim from a verified source quote, so it is not treated as confirmed.",
-                "status": "missing",
-            })
+            result.missing.append(EvidenceFinding(
+                text=item.text,
+                source_quote="",
+                explanation="The proposed requirement was not copied verbatim from a verified source quote, so it is not treated as confirmed.",
+                status="missing",
+            ))
     result.confirmed = confirmed
 
     # Ambiguity labels and evidence must both be grounded in the original message.
@@ -57,13 +61,32 @@ async def analyse_message(message: str) -> dict:
         quote_is_exact = bool(item.source_quote and item.source_quote in message)
         phrase_is_grounded = bool(item.phrase and item.phrase in item.source_quote)
         if quote_is_exact and phrase_is_grounded:
-            grounded_ambiguities.append(item)
+            source_start = message.find(item.source_quote)
+            grounded_ambiguities.append(item.model_copy(update={
+                "source_start": source_start,
+                "source_end": source_start + len(item.source_quote),
+            }))
     result.ambiguous = grounded_ambiguities
 
     # Conflicts remain candidates unless the cited wording is present in the original.
-    result.conflicts = [
-        item for item in result.conflicts
+    grounded_conflicts = []
+    for item in result.conflicts:
+        if item.source_quote and item.source_quote in message:
+            source_start = message.find(item.source_quote)
+            grounded_conflicts.append(item.model_copy(update={
+                "source_start": source_start,
+                "source_end": source_start + len(item.source_quote),
+            }))
+    result.conflicts = grounded_conflicts
+
+    result.missing = [
+        item.model_copy(update={
+            "source_start": message.find(item.source_quote),
+            "source_end": message.find(item.source_quote) + len(item.source_quote),
+        })
         if item.source_quote and item.source_quote in message
+        else item.model_copy(update={"source_start": None, "source_end": None})
+        for item in result.missing
     ]
 
     mapped = map_website_impacts(message, [item.model_dump() for item in result.ambiguous])
