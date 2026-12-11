@@ -59,6 +59,7 @@
     },
     options: {
       elevation: "flush",
+      unsafe_disableDevelopmentModeWarnings: true,
     },
   };
 
