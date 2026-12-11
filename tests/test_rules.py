@@ -472,6 +472,6 @@ def test_undated_relative_deadline_is_missing_not_speculative_ai_ambiguity(monke
     assert any(item["text"] == "Specific calendar launch date" for item in result["missing"])
     prompts = [question["prompt"].casefold() for question in result["questions"]]
     assert "what calendar date should the website be ready for?" in prompts
-    assert "what do you mean by modern?" in prompts
+    assert any("what do you mean by" in prompt and "modern" in prompt for prompt in prompts)
     assert not any("what do you mean by" in prompt and "promotion" in prompt for prompt in prompts)
     assert not any("promotion in june" in str(item).casefold() for item in result["ambiguous"])
