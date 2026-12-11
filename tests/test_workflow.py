@@ -1,6 +1,7 @@
 from urllib.parse import urlparse
 
 import pytest
+from fastapi import HTTPException, Request
 from fastapi.testclient import TestClient
 
 from backend.app import database, main
@@ -35,12 +36,22 @@ def api_client(tmp_path, monkeypatch):
         }
 
     monkeypatch.setattr(main, "analyse_message", fake_analyse_message)
-    with TestClient(main.app) as client:
-        yield client
+
+    def fake_clerk_user(request: Request):
+        if request.headers.get("authorization") != "Bearer test-session":
+            raise HTTPException(status_code=401, detail="Sign in required.")
+        return "user_test"
+
+    main.app.dependency_overrides[main.get_current_user] = fake_clerk_user
+    try:
+        with TestClient(main.app) as client:
+            yield client
+    finally:
+        main.app.dependency_overrides.pop(main.get_current_user, None)
 
 
 def create_project(api_client, message="Build a bakery website and let customers order online."):
-    response = api_client.post("/api/projects", json={"message": message})
+    response = api_client.post("/api/projects", headers={"Authorization":"Bearer test-session"}, json={"message": message})
     assert response.status_code == 200
     project = response.json()
     project["share_token"] = project["share_path"].split("/")[-1]
@@ -68,7 +79,7 @@ def test_round_two_branch_selection_and_owner_access(api_client):
     created = create_project(api_client)
     project_id = created["id"]
     share_token = created["share_token"]
-    owner_headers = {"X-Owner-Token": created["owner_token"]}
+    owner_headers = {"Authorization": "Bearer test-session"}
 
     # Private endpoints must reject requests without the one-time owner token.
     assert api_client.get(f"/api/projects/{project_id}").status_code == 401
@@ -122,7 +133,7 @@ def test_reopening_and_changing_branch_retires_irrelevant_followups(api_client):
     created = create_project(api_client)
     project_id = created["id"]
     share_token = created["share_token"]
-    owner_headers = {"X-Owner-Token": created["owner_token"]}
+    owner_headers = {"Authorization": "Bearer test-session"}
 
     initial_question = api_client.get(f"/api/share/{share_token}").json()["questions"][0]
     manual_option = next(
@@ -191,7 +202,7 @@ def test_client_share_link_is_revocable(api_client):
     created = create_project(api_client)
     project_id = created["id"]
     old_token = created["share_token"]
-    owner_headers = {"X-Owner-Token": created["owner_token"]}
+    owner_headers = {"Authorization": "Bearer test-session"}
 
     assert api_client.get(f"/api/share/{old_token}").status_code == 200
     rotated = api_client.post(
@@ -224,7 +235,7 @@ def test_client_cannot_submit_an_answer_twice_while_pending(api_client):
 def test_original_client_message_is_preserved_exactly(api_client):
     raw_message = "  Build a bakery website and let customers order online.  \n"
     created = create_project(api_client, raw_message)
-    headers = {"X-Owner-Token": created["owner_token"]}
+    headers = {"Authorization": "Bearer test-session"}
     project = api_client.get(
         f"/api/projects/{created['id']}",
         headers=headers,
@@ -235,7 +246,7 @@ def test_original_client_message_is_preserved_exactly(api_client):
 def test_freelancer_can_edit_and_remove_a_question(api_client):
     created = create_project(api_client)
     project_id = created["id"]
-    headers = {"X-Owner-Token": created["owner_token"]}
+    headers = {"Authorization": "Bearer test-session"}
     project = api_client.get(f"/api/projects/{project_id}", headers=headers).json()
     question = project["questions"][0]
 
@@ -266,7 +277,7 @@ def test_editing_root_question_keeps_deterministic_branch_activation(api_client)
     created = create_project(api_client)
     project_id = created["id"]
     share_token = created["share_token"]
-    owner_headers = {"X-Owner-Token": created["owner_token"]}
+    owner_headers = {"Authorization": "Bearer test-session"}
     project = api_client.get(f"/api/projects/{project_id}", headers=owner_headers).json()
     root = project["questions"][0]
 
@@ -311,7 +322,7 @@ def test_ai_provider_failure_uses_transparent_manual_fallback_on_create_and_shar
         api_client,
         "Build a bakery website and let customers order online.",
     )
-    owner_headers = {"X-Owner-Token": created["owner_token"]}
+    owner_headers = {"Authorization": "Bearer test-session"}
     project = api_client.get(
         f"/api/projects/{created['id']}",
         headers=owner_headers,
@@ -332,6 +343,7 @@ def test_invalid_model_schema_uses_manual_fallback_instead_of_returning_502(api_
     monkeypatch.setattr(main, "analyse_message", malformed_model_response)
     response = api_client.post(
         "/api/projects",
+        headers={"Authorization":"Bearer test-session"},
         json={"message": "Build a bakery website and let customers order online."},
     )
     assert response.status_code == 200
