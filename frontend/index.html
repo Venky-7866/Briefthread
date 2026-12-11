@@ -1,41 +1,62 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#101827">
-  <title>BriefThread — Turn vague requests into clear scope</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8faff">
+  <meta name="description" content="An evidence-first workspace for turning client requests into clear, reviewable project scope.">
+  <title>BriefThread — Clear scope before work begins</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="/"><span class="brand-mark">B</span><span>BriefThread</span></a>
+  <header class="topbar"><div class="topbar-inner shell">
+    <a class="brand" href="/" aria-label="BriefThread home"><span class="brand-mark" aria-hidden="true">BT</span><span class="brand-wordmark"><strong>BriefThread</strong><small>PROJECT SCOPING</small></span></a>
+    <div class="top-note"><span class="status-dot" aria-hidden="true"></span>Evidence-first project scoping</div>
     <div id="clerkUserButton" aria-label="Account menu"></div>
-  </header>
+  </div></header>
+
   <main class="shell">
-    <section id="authGate" class="panel">
-      <div class="section-heading"><div><span class="step">01</span><h2>Sign in to your workspace</h2></div></div>
-      <p class="quiet">Your projects are private to your account. Clients can still respond through shared links without signing in.</p>
-      <div id="clerkSignIn"></div>
-      <p id="authError" class="error" role="alert"></p>
-    </section>
-    <section class="hero hidden" data-auth-required>
-      <div class="eyebrow"><span class="pulse"></span> FREELANCER WORKSPACE</div>
-      <h1>Turn vague requests into<br><em>clear decisions.</em></h1>
-      <p class="hero-copy">Paste a client message. Find what is confirmed, what is unclear, and what each interpretation means for your scope.</p>
+    <section id="authGate" class="auth-layout" aria-labelledby="authTitle">
+      <div class="auth-copy">
+        <div class="eyebrow"><span class="pulse" aria-hidden="true"></span> A CLEARER START TO EVERY PROJECT</div>
+        <h1 id="authTitle">Make scope clear.<br><em>Before work begins.</em></h1>
+        <p>Turn a client's original message into a structured, evidence-backed plan. Understand what is certain, compare possible meanings, and keep every important decision in human hands.</p>
+        <ul class="auth-benefits">
+          <li class="auth-benefit"><span class="auth-benefit-icon" aria-hidden="true">01</span><span><strong>Stay close to the source</strong>Every finding is checked against the words the client actually used.</span></li>
+          <li class="auth-benefit"><span class="auth-benefit-icon" aria-hidden="true">02</span><span><strong>Make ambiguity visible</strong>Compare what an unclear request could mean before estimating the work.</span></li>
+          <li class="auth-benefit"><span class="auth-benefit-icon" aria-hidden="true">03</span><span><strong>Keep approval with you</strong>Client replies stay pending until you review and approve them.</span></li>
+        </ul>
+      </div>
+      <section class="auth-card panel" aria-label="Sign in">
+        <div class="auth-card-heading"><div class="eyebrow">YOUR WORKSPACE</div><h2>Welcome back</h2><p>Sign in to manage your projects and review client decisions.</p></div>
+        <div id="clerkSignIn"></div>
+        <p id="authError" class="error auth-error" role="alert"></p>
+        <p class="auth-footnote"><span aria-hidden="true">✓</span><span>Client clarification links are public to the invited recipient and do not require a BriefThread account.</span></p>
+      </section>
     </section>
 
-    <section class="intake panel hidden" data-auth-required>
-      <div class="section-heading"><div><span class="step">01</span><h2>Start with the original request</h2></div><span class="quiet">Your text is preserved as submitted</span></div>
+    <section class="hero hidden" data-auth-required aria-labelledby="workspaceIntro">
+      <div class="eyebrow"><span class="pulse" aria-hidden="true"></span> FREELANCER WORKSPACE</div>
+      <h1 id="workspaceIntro">Turn vague requests into<br><em>clear decisions.</em></h1>
+      <p class="hero-copy">Start with the client's original message. Find what is confirmed, what is unclear, and how each possible interpretation changes the work.</p>
+    </section>
+
+    <section class="intake panel hidden" data-auth-required aria-labelledby="intakeTitle">
+      <div class="section-heading"><div><span class="step">01</span><h2 id="intakeTitle">Start with the original request</h2></div><span class="quiet">Your message is preserved as submitted</span></div>
       <label for="projectTitle">Project name <span class="optional">optional</span></label>
-      <input id="projectTitle" class="text-input" maxlength="120" placeholder="e.g. Bakery website">
+      <input id="projectTitle" class="text-input" maxlength="120" autocomplete="off" placeholder="e.g. Bakery website">
       <label for="clientMessage">Client message</label>
       <textarea id="clientMessage" rows="7" maxlength="12000" placeholder="Paste the client's message here…&#10;&#10;Example: I need a modern bakery website quickly. Show our cakes and let customers order online."></textarea>
-      <div class="form-footer"><span id="charCount" class="quiet">0 / 12,000</span><button id="analyseBtn" class="primary-btn">Analyse request <span>↗</span></button></div>
+      <div class="form-footer"><span id="charCount" class="quiet" aria-live="polite">0 / 12,000</span><button id="analyseBtn" class="primary-btn" type="button">Analyse request <span aria-hidden="true">↗</span></button></div>
       <p id="errorBox" class="error hidden" role="alert"></p>
     </section>
 
-    <section id="workspace" class="hidden">
-      <div class="workspace-head"><div><div class="eyebrow">PROJECT WORKSPACE</div><h2 id="projectHeading">Your project</h2><p class="workspace-subtitle">Review the evidence, resolve decisions, then prepare the brief.</p></div><div class="head-actions"><button id="shareBtn" class="secondary-btn">Copy client link</button><button id="rotateShareBtn" class="secondary-btn">Replace client link</button><button id="briefBtn" class="secondary-btn">View brief ↓</button></div></div>
+    <section id="workspace" class="hidden" aria-label="Project workspace">
+      <p id="workspaceNotice" class="workspace-notice hidden" role="status" aria-live="polite"></p>
+      <div class="workspace-head">
+        <div><div class="eyebrow">PROJECT WORKSPACE</div><h2 id="projectHeading">Your project</h2><p class="workspace-subtitle">Review the evidence, resolve decisions, then prepare the brief.</p></div>
+        <div class="head-actions"><button id="shareBtn" class="secondary-btn" type="button">Copy client link</button><button id="rotateShareBtn" class="secondary-btn" type="button">Replace client link</button><button id="briefBtn" class="secondary-btn" type="button">View brief ↓</button></div>
+      </div>
       <nav class="workspace-nav" aria-label="Project workflow sections"><a href="#originalRequest">Original request</a><a href="#findingsSection">Findings</a><a href="#interpretationSection">Interpretations</a><a href="#questionsSection">Client questions</a><a href="#receiptsSection">Decisions</a><a href="#briefSection">Project brief</a></nav>
       <div id="shareLinkPanel" class="share-link-panel hidden" aria-live="polite">
         <div class="share-link-copy"><strong>Client response link</strong><p>Share this link with your client so they can answer the open questions.</p></div>
@@ -43,6 +64,7 @@
       </div>
       <div id="summaryCard" class="summary-card"></div>
       <details class="original-message-panel" id="originalRequest"><summary><span>Original client message</span><span class="quiet">Preserved exactly as submitted · View source</span></summary><pre id="originalMessageText"></pre></details>
+
       <div class="section-title" id="findingsSection"><span class="step">02</span><div><h2>What we found</h2><p>Every confirmed item must be traceable to the original message.</p></div></div>
       <div class="finding-grid">
         <article class="finding-card"><div class="card-top"><span class="dot green"></span><h3>Confirmed</h3><span id="confirmedCount" class="count">0</span></div><div id="confirmedList"></div></article>
@@ -52,14 +74,22 @@
       </div>
       <div class="section-title" id="interpretationSection"><span class="step">03</span><div><h2>Interpretation → impact</h2><p>Compare possible meanings before committing to deliverables.</p></div></div>
       <div id="interpretationList" class="interpretation-list"></div>
-      <div class="section-title" id="questionsSection"><span class="step">04</span><div><h2>Questions for the client</h2><p>Share these questions. Approving an interpretation activates only its dependent questions.</p></div></div>
-      <p class="quiet">High-impact questions appear first. Edit or remove suggestions before sharing; client answers stay pending until you review them.</p><div id="questionList" class="question-list"></div><p id="branchActivationNote" class="quiet hidden"></p>
-      <div class="section-title" id="receiptsSection"><span class="step">05</span><div><h2>Client replies &amp; decision history</h2><p>Trace responses, approvals, rejected answers and earlier decision versions without losing the original wording.</p></div></div>
+      <div class="section-title" id="questionsSection"><span class="step">04</span><div><h2>Questions for the client</h2><p>Approving an interpretation activates only its dependent questions.</p></div></div>
+      <p class="quiet">Review suggested questions before sharing. Client answers stay pending until you approve or reject them.</p>
+      <div id="questionList" class="question-list"></div>
+      <p id="branchActivationNote" class="workspace-notice hidden" role="status" aria-live="polite"></p>
+      <div class="section-title" id="receiptsSection"><span class="step">05</span><div><h2>Client replies &amp; decision history</h2><p>Trace responses, approvals, rejected answers and earlier decision versions.</p></div></div>
       <div id="receiptList" class="receipt-list"></div>
-      <section class="brief-panel panel" id="briefSection"><div class="section-heading"><div><span class="step">06</span><h2>Editable project brief</h2></div><button id="refreshBrief" class="secondary-btn">Refresh brief</button></div><p class="quiet">This is a working draft. Only freelancer-approved client decisions enter approved scope; review it before sharing.</p><textarea id="briefOutput" rows="18" spellcheck="false" aria-label="Editable project brief"></textarea><div class="form-footer"><span class="quiet" id="briefStatus" aria-live="polite">Draft — review before sharing</span><button id="copyBrief" class="primary-btn">Copy brief</button></div></section>
+      <section class="brief-panel panel" id="briefSection" aria-labelledby="briefTitle">
+        <div class="section-heading"><div><span class="step">06</span><h2 id="briefTitle">Editable project brief</h2></div><button id="refreshBrief" class="secondary-btn" type="button">Refresh brief</button></div>
+        <p class="quiet">This is a working draft. Only freelancer-approved client decisions enter approved scope; review it before sharing.</p>
+        <textarea id="briefOutput" rows="18" spellcheck="false" aria-label="Editable project brief"></textarea>
+        <div class="form-footer"><span class="quiet" id="briefStatus" aria-live="polite">Draft — review before sharing</span><button id="copyBrief" class="primary-btn" type="button">Copy brief</button></div>
+      </section>
     </section>
     <footer><span>BriefThread</span><span>AI proposes. Evidence grounds. You approve.</span></footer>
   </main>
   <script defer src="/static/auth.js"></script>
   <script defer src="/static/app.js"></script>
-</body></html>
+</body>
+</html>
