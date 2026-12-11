@@ -42,7 +42,7 @@ async function init(){
 }
 
 async function sendAnswers(){
- const cards=[...document.querySelectorAll("[data-question-card]")];
+ const cards=[...document.querySelectorAll("[data-question-card]")].filter(card=>card.dataset.sent!=="true");
  const submissions=cards.map(card=>{
   const id=card.dataset.questionCard;
   const selected=card.querySelector('input[type="radio"]:checked')?.value||"";
@@ -64,6 +64,7 @@ async function sendAnswers(){
     method:"POST",
     body:JSON.stringify({client_name:$("clientName").value.trim()||"Client",answer:item.answer})
    });
+   item.card.dataset.sent="true";
    item.card.querySelectorAll("input,textarea").forEach(field=>field.disabled=true);
   }
   $("clientSuccess").textContent="Your answers have been sent. They remain pending until the freelancer reviews them. Refresh this link after approval to see any branch-specific follow-up questions.";
