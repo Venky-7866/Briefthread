@@ -5,12 +5,11 @@ import secrets
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from .config import CLERK_PUBLISHABLE_KEY, FRONTEND_DIR
-from .auth import get_current_user
+from .config import FRONTEND_DIR
 from .database import connect, init_db, now_iso, json_load
 from .schemas import (
     ClientAnswerRequest,
@@ -37,12 +36,6 @@ app = FastAPI(
 )
 
 
-@app.get("/api/config")
-def public_config(response: Response):
-    response.headers["Cache-Control"] = "no-store"
-    return {"clerk_publishable_key": CLERK_PUBLISHABLE_KEY}
-
-
 @app.get("/api/health")
 def health(response: Response):
     response.headers["Cache-Control"] = "no-store"
@@ -57,16 +50,19 @@ def owner_token_matches(stored_hash: str, token: str) -> bool:
     return bool(stored_hash) and hmac.compare_digest(stored_hash, hash_owner_token(token))
 
 
-def verify_owner(project_id: str, user_id: str):
+def verify_owner(project_id: str, owner_token: str | None):
+    if not owner_token:
+        raise HTTPException(status_code=401, detail="Freelancer access token required.")
     with connect() as conn:
         row = conn.execute(
-            "SELECT owner_id FROM projects WHERE id=?",
+            "SELECT owner_token_hash FROM projects WHERE id=?",
             (project_id,),
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Project not found.")
-    if not row["owner_id"] or not hmac.compare_digest(row["owner_id"], user_id):
-        raise HTTPException(status_code=403, detail="You do not have access to this project.")
+    stored_hash = row["owner_token_hash"] or ""
+    if not owner_token_matches(stored_hash, owner_token):
+        raise HTTPException(status_code=403, detail="Invalid freelancer access token.")
 
 
 def resolve_share_project_id(share_token: str) -> str:
@@ -128,7 +124,7 @@ def _append_decision_history(
             question_id,
             answer_id,
             answer["client_name"] if answer else "Client",
-            "Freelancer (Clerk-authenticated review)",
+            "Freelancer (owner-token review)",
             answer["answer"] if answer else "",
             approved_answer,
             status,
@@ -185,7 +181,6 @@ def load_project(project_id: str):
         project = dict(row)
         project.pop("owner_token_hash", None)
         project.pop("share_token_hash", None)
-        project.pop("owner_id", None)
         project["analysis"] = json_load(project.pop("analysis_json"), {})
         questions = conn.execute(
             "SELECT * FROM questions WHERE project_id=? ORDER BY sort_order, id",
@@ -226,7 +221,7 @@ def get_project(project_id: str):
 
 
 @app.post("/api/projects")
-async def create_project(payload: CreateProjectRequest, response: Response, user_id: str = Depends(get_current_user)):
+async def create_project(payload: CreateProjectRequest, response: Response):
     try:
         analysis = await analyse_message(payload.message)
     except AIProviderError:
@@ -236,6 +231,7 @@ async def create_project(payload: CreateProjectRequest, response: Response, user
         analysis = manual_fallback_analysis(payload.message)
 
     project_id = str(uuid.uuid4())
+    owner_token = secrets.token_urlsafe(32)
     share_token = secrets.token_urlsafe(32)
     title = (payload.title or analysis.get("project_title") or "Untitled project").strip()[:120]
     if not title:
@@ -244,15 +240,15 @@ async def create_project(payload: CreateProjectRequest, response: Response, user
     with connect() as conn:
         conn.execute(
             """INSERT INTO projects
-               (id,title,original_message,analysis_json,share_token_hash,owner_id,status,created_at)
+               (id,title,original_message,analysis_json,owner_token_hash,share_token_hash,status,created_at)
                VALUES (?,?,?,?,?,?,?,?)""",
             (
                 project_id,
                 title,
                 payload.message,
                 json.dumps(analysis),
+                hash_owner_token(owner_token),
                 hash_owner_token(share_token),
-                user_id,
                 "analysed",
                 now_iso(),
             ),
@@ -278,6 +274,7 @@ async def create_project(payload: CreateProjectRequest, response: Response, user
 
     response.headers["Cache-Control"] = "no-store"
     created = get_project(project_id)
+    created["owner_token"] = owner_token
     # The browser combines this path with its own origin, avoiding a stale hard-coded host.
     created["share_path"] = f"/share/{share_token}"
     return created
@@ -287,9 +284,9 @@ async def create_project(payload: CreateProjectRequest, response: Response, user
 def read_project(
     project_id: str,
     response: Response,
-    user_id: str = Depends(get_current_user),
+    x_owner_token: str | None = Header(default=None),
 ):
-    verify_owner(project_id, user_id)
+    verify_owner(project_id, x_owner_token)
     response.headers["Cache-Control"] = "no-store"
     return get_project(project_id)
 
@@ -385,9 +382,9 @@ def review_answer(
     answer_id: str,
     payload: ReviewAnswerRequest,
     response: Response,
-    user_id: str = Depends(get_current_user),
+    x_owner_token: str | None = Header(default=None),
 ):
-    verify_owner(project_id, user_id)
+    verify_owner(project_id, x_owner_token)
     with connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
@@ -541,9 +538,9 @@ def reopen_decision(
     project_id: str,
     question_id: str,
     response: Response,
-    user_id: str = Depends(get_current_user),
+    x_owner_token: str | None = Header(default=None),
 ):
-    verify_owner(project_id, user_id)
+    verify_owner(project_id, x_owner_token)
     with connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
         question = conn.execute(
@@ -590,9 +587,9 @@ def update_question(
     question_id: str,
     payload: UpdateQuestionRequest,
     response: Response,
-    user_id: str = Depends(get_current_user),
+    x_owner_token: str | None = Header(default=None),
 ):
-    verify_owner(project_id, user_id)
+    verify_owner(project_id, x_owner_token)
     with connect() as conn:
         question = conn.execute(
             """SELECT active,branch_phrase,branch_label,options_json,sort_order
@@ -643,9 +640,9 @@ def remove_question(
     project_id: str,
     question_id: str,
     response: Response,
-    user_id: str = Depends(get_current_user),
+    x_owner_token: str | None = Header(default=None),
 ):
-    verify_owner(project_id, user_id)
+    verify_owner(project_id, x_owner_token)
     with connect() as conn:
         question = conn.execute(
             "SELECT branch_phrase,branch_label,active FROM questions WHERE id=? AND project_id=?",
@@ -694,9 +691,9 @@ def remove_question(
 def rotate_share_link(
     project_id: str,
     response: Response,
-    user_id: str = Depends(get_current_user),
+    x_owner_token: str | None = Header(default=None),
 ):
-    verify_owner(project_id, user_id)
+    verify_owner(project_id, x_owner_token)
     share_token = secrets.token_urlsafe(32)
     with connect() as conn:
         conn.execute(
@@ -713,9 +710,9 @@ def rotate_share_link(
 def read_brief(
     project_id: str,
     response: Response,
-    user_id: str = Depends(get_current_user),
+    x_owner_token: str | None = Header(default=None),
 ):
-    verify_owner(project_id, user_id)
+    verify_owner(project_id, x_owner_token)
     project = load_project(project_id)
     response.headers["Cache-Control"] = "no-store"
     return {
@@ -729,18 +726,12 @@ def read_brief(
 
 @app.get("/")
 def index():
-    return FileResponse(
-        FRONTEND_DIR / "index.html",
-        headers={"Cache-Control": "no-store"},
-    )
+    return FileResponse(FRONTEND_DIR / "index.html")
 
 
 @app.get("/share/{share_token}")
 def share_page(share_token: str):
-    return FileResponse(
-        FRONTEND_DIR / "client.html",
-        headers={"Cache-Control": "no-store"},
-    )
+    return FileResponse(FRONTEND_DIR / "client.html")
 
 
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
