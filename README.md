@@ -38,6 +38,10 @@ This is a local prototype, not a published Chrome Web Store extension.
 - Hosting: one Render Web Service for the frontend and backend
 - Tests: Pytest, SQLite migration tests and GitHub Actions
 
+## Scope revision trace
+
+Each decision receipt preserves the client response, the freelancer-approved choice, timestamps and prior decision versions. When a deterministic interpretation is changed, the receipt now compares the previous approved option with the current one and lists added or removed deliverables, dependencies and acceptance criteria, plus any effort-level change. Custom or unmapped answers are explicitly marked for manual comparison instead of being guessed.
+
 ## Third-party components and data disclosure
 
 - AI analysis is requested through the OpenRouter API. The configured model defaults to `openai/gpt-4o-mini`; deployments can override it with `OPENROUTER_MODEL`.
