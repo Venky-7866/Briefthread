@@ -1,7 +1,7 @@
 from pydantic import ValidationError
-from ..schemas import AnalysisResult
-from .openrouter import complete_json
-from .rules import map_website_impacts
+from ..schemas import AnalysisResult, EvidenceFinding
+from .llm import complete_json
+from .rules import map_website_impacts, question_priority
 
 SYSTEM_PROMPT = """You are BriefThread, an evidence-first project scoping assistant for freelancers.
 Analyse the supplied client message. Return ONLY valid JSON matching this shape:
@@ -9,7 +9,7 @@ Analyse the supplied client message. Return ONLY valid JSON matching this shape:
  "project_title":"short title",
  "summary":"one concise paragraph; distinguish stated facts from unknowns",
  "confirmed":[{"text":"short requirement copied verbatim from source_quote","source_quote":"exact contiguous quote from source","explanation":"why this is explicit","status":"confirmed"}],
- "ambiguous":[{"phrase":"ambiguous phrase copied from source_quote","source_quote":"exact contiguous quote","why_it_matters":"impact","interpretations":[{"label":"A","meaning":"possible meaning","deliverables":["..."],"dependencies":["..."],"effort":"low|medium|high"},{"label":"B","meaning":"possible meaning","deliverables":["..."],"dependencies":["..."],"effort":"low|medium|high"}]}],
+ "ambiguous":[{"phrase":"ambiguous phrase copied from source_quote","source_quote":"exact contiguous quote","why_it_matters":"impact","interpretations":[{"label":"A","meaning":"possible meaning","deliverables":["..."],"dependencies":["..."],"acceptance_criteria":["..."],"effort":"low|medium|high"},{"label":"B","meaning":"possible meaning","deliverables":["..."],"dependencies":["..."],"effort":"low|medium|high"}]}],
  "missing":[{"text":"decision not specified","source_quote":"","explanation":"why needed","status":"missing"}],
  "conflicts":[{"text":"conflicting requirements","source_quote":"exact quote from the message","explanation":"describe the apparent conflict; do not invent a second statement","status":"conflict"}],
  "questions":[{"prompt":"neutral client question","rationale":"why this matters","options":["..."],"impact":"high|medium|low"}]
@@ -39,45 +39,145 @@ async def analyse_message(message: str) -> dict:
     confirmed = []
     for item in result.confirmed:
         quote_is_exact = bool(item.source_quote and item.source_quote in message)
-        claim_is_verbatim = bool(item.text and item.text.casefold() in item.source_quote.casefold())
+        claim_is_verbatim = bool(item.text and item.text in item.source_quote)
         if quote_is_exact and claim_is_verbatim:
-            confirmed.append(item)
+            source_start = message.find(item.source_quote)
+            confirmed.append(item.model_copy(update={
+                "source_start": source_start,
+                "source_end": source_start + len(item.source_quote),
+            }))
         else:
-            result.missing.append({
-                "text": item.text,
-                "source_quote": "",
-                "explanation": "The proposed requirement was not copied verbatim from a verified source quote, so it is not treated as confirmed.",
-                "status": "missing",
-            })
+            result.missing.append(EvidenceFinding(
+                text=item.text,
+                source_quote="",
+                explanation="The proposed requirement was not copied verbatim from a verified source quote, so it is not treated as confirmed.",
+                status="missing",
+            ))
     result.confirmed = confirmed
 
     # Ambiguity labels and evidence must both be grounded in the original message.
     grounded_ambiguities = []
     for item in result.ambiguous:
         quote_is_exact = bool(item.source_quote and item.source_quote in message)
-        phrase_is_grounded = bool(item.phrase and item.phrase.casefold() in item.source_quote.casefold())
+        phrase_is_grounded = bool(item.phrase and item.phrase in item.source_quote)
         if quote_is_exact and phrase_is_grounded:
-            grounded_ambiguities.append(item)
+            source_start = message.find(item.source_quote)
+            grounded_ambiguities.append(item.model_copy(update={
+                "source_start": source_start,
+                "source_end": source_start + len(item.source_quote),
+            }))
     result.ambiguous = grounded_ambiguities
 
     # Conflicts remain candidates unless the cited wording is present in the original.
-    result.conflicts = [
-        item for item in result.conflicts
+    grounded_conflicts = []
+    for item in result.conflicts:
+        if item.source_quote and item.source_quote in message:
+            source_start = message.find(item.source_quote)
+            grounded_conflicts.append(item.model_copy(update={
+                "source_start": source_start,
+                "source_end": source_start + len(item.source_quote),
+            }))
+    result.conflicts = grounded_conflicts
+
+    result.missing = [
+        item.model_copy(update={
+            "source_start": message.find(item.source_quote),
+            "source_end": message.find(item.source_quote) + len(item.source_quote),
+        })
         if item.source_quote and item.source_quote in message
+        else item.model_copy(update={"source_start": None, "source_end": None})
+        for item in result.missing
     ]
 
     mapped = map_website_impacts(message, [item.model_dump() for item in result.ambiguous])
     data = result.model_dump()
     data["ambiguous"] = mapped
 
-    existing_prompts = {q.prompt.lower() for q in result.questions}
+    # The deterministic branch question owns this decision; the LLM cannot replace its choices.
     for ambiguity in mapped:
         prompt = f"What do you mean by “{ambiguity['phrase']}”?"
-        if prompt.lower() not in existing_prompts:
+        options = [
+            option["label"] + ": " + option["meaning"]
+            for option in ambiguity.get("interpretations", [])
+        ]
+        existing = next(
+            (
+                question for question in data["questions"]
+                if ambiguity["phrase"].casefold() in question["prompt"].casefold()
+            ),
+            None,
+        )
+        if existing:
+            existing["prompt"] = prompt
+            existing["rationale"] = ambiguity["why_it_matters"]
+            existing["options"] = options
+        else:
             data["questions"].append({
                 "prompt": prompt,
                 "rationale": ambiguity["why_it_matters"],
-                "options": [option["label"] + ": " + option["meaning"] for option in ambiguity["interpretations"]],
+                "options": options,
                 "impact": "high",
             })
+
+    # Question priority comes from the editable website rule library, not an LLM score.
+    for question in data["questions"]:
+        question["impact"] = question_priority(question)
+    priority_order = {"high": 0, "medium": 1, "low": 2}
+    data["questions"].sort(key=lambda question: priority_order[question["impact"]])
     return data
+
+
+def manual_fallback_analysis(message: str) -> dict:
+    """Create a transparent non-AI starting point when the model provider is unavailable."""
+    mapped = map_website_impacts(message, [])
+    questions = []
+    for ambiguity in mapped:
+        questions.append({
+            "prompt": f"What do you mean by “{ambiguity['phrase']}”?",
+            "rationale": ambiguity["why_it_matters"],
+            "options": [
+                option["label"] + ": " + option["meaning"]
+                for option in ambiguity.get("interpretations", [])
+            ],
+            "impact": "high",
+        })
+
+    if not questions:
+        questions = [
+            {
+                "prompt": "Which pages and user workflows must the website support?",
+                "rationale": "This information must be supplied and reviewed manually because AI analysis is unavailable.",
+                "options": [],
+                "impact": "medium",
+            },
+            {
+                "prompt": "What calendar date should the website be ready for?",
+                "rationale": "A specific date is needed for delivery planning; descriptive wording is not a calendar deadline.",
+                "options": [],
+                "impact": "high",
+            },
+        ]
+
+    priority_order = {"high": 0, "medium": 1, "low": 2}
+    for question in questions:
+        question["impact"] = question_priority(question)
+    questions.sort(key=lambda question: priority_order[question["impact"]])
+
+    return {
+        "project_title": "Website project",
+        "summary": (
+            "Manual fallback is active because the AI provider is unavailable. "
+            "The original request is preserved, no requirements have been marked confirmed, "
+            "and all analysis must be reviewed and completed manually before scope is agreed."
+        ),
+        "confirmed": [],
+        "ambiguous": mapped,
+        "missing": [],
+        "conflicts": [],
+        "questions": questions,
+        "analysis_mode": "manual_fallback",
+        "analysis_warning": (
+            "AI analysis was unavailable. No AI-generated requirement has been marked confirmed. "
+            "Review the original message and every suggested branch manually."
+        ),
+    }

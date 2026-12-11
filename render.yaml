@@ -15,7 +15,3 @@ services:
         value: https://briefthread.onrender.com
       - key: OPENROUTER_APP_NAME
         value: BriefThread
-      - key: APP_BASE_URL
-        value: https://briefthread.onrender.com
-      - key: DATABASE_URL
-        sync: false

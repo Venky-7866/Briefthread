@@ -24,12 +24,13 @@
       <input id="projectTitle" class="text-input" maxlength="120" placeholder="e.g. Bakery website">
       <label for="clientMessage">Client message</label>
       <textarea id="clientMessage" rows="7" maxlength="12000" placeholder="Paste the client's message here…&#10;&#10;Example: I need a modern bakery website quickly. Show our cakes and let customers order online."></textarea>
+      <p class="quiet privacy-note">Your pasted message is sent to OpenRouter to propose structured analysis. Avoid including passwords or unnecessary personal information. If the provider is unavailable, BriefThread switches to a clearly labelled manual fallback; no AI requirements are marked confirmed.</p>
       <div class="form-footer"><span id="charCount" class="quiet">0 / 12,000</span><button id="analyseBtn" class="primary-btn">Analyse request <span>↗</span></button></div>
       <p id="errorBox" class="error hidden" role="alert"></p>
     </section>
 
     <section id="workspace" class="hidden">
-      <div class="workspace-head"><div><div class="eyebrow">PROJECT WORKSPACE</div><h2 id="projectHeading">Your project</h2></div><div class="head-actions"><button id="shareBtn" class="secondary-btn">Copy client link</button><button id="briefBtn" class="secondary-btn">View brief ↓</button></div></div>
+      <div class="workspace-head"><div><div class="eyebrow">PROJECT WORKSPACE</div><h2 id="projectHeading">Your project</h2></div><div class="head-actions"><button id="shareBtn" class="secondary-btn">Copy client link</button><button id="rotateShareBtn" class="secondary-btn">Replace client link</button><button id="briefBtn" class="secondary-btn">View brief ↓</button></div></div>
       <div id="summaryCard" class="summary-card"></div>
       <div class="section-title"><span class="step">02</span><div><h2>What we found</h2><p>Every confirmed item must be traceable to the original message.</p></div></div>
       <div class="finding-grid">
@@ -40,8 +41,8 @@
       </div>
       <div class="section-title"><span class="step">03</span><div><h2>Interpretation → impact</h2><p>Compare possible meanings before committing to deliverables.</p></div></div>
       <div id="interpretationList" class="interpretation-list"></div>
-      <div class="section-title"><span class="step">04</span><div><h2>Questions for the client</h2><p>Share these questions. Answers stay pending until you approve them.</p></div></div>
-      <div id="questionList" class="question-list"></div>
+      <div class="section-title"><span class="step">04</span><div><h2>Questions for the client</h2><p>Share these questions. Approving an interpretation activates only its dependent questions.</p></div></div>
+      <p class="quiet">You can edit or remove a poor question before sharing it. Reopening an approved decision asks the client to choose again and retires the old branch dependencies.</p><div id="questionList" class="question-list"></div><p id="branchActivationNote" class="quiet hidden"></p>
       <div class="section-title"><span class="step">05</span><div><h2>Decision receipts</h2><p>Keep the client's wording, approved choice and scope impact visible together.</p></div></div>
       <div id="receiptList" class="receipt-list"></div>
       <section class="brief-panel panel" id="briefSection"><div class="section-heading"><div><span class="step">06</span><h2>Editable project brief</h2></div><button id="refreshBrief" class="secondary-btn">Refresh brief</button></div><p class="quiet">Only freelancer-approved client decisions are included as approved decisions.</p><textarea id="briefOutput" rows="18" spellcheck="false"></textarea><div class="form-footer"><span class="quiet" id="briefStatus">Draft — review before sharing</span><button id="copyBrief" class="primary-btn">Copy brief</button></div></section>

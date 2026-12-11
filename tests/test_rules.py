@@ -1,13 +1,111 @@
-from backend.app.services.rules import map_website_impacts
+import asyncio
+
+from backend.app.services import analyzer
+from backend.app.services.analyzer import manual_fallback_analysis
+from backend.app.services.rules import (
+    follow_up_questions_for_selection,
+    map_website_impacts,
+    question_priority,
+)
+
 
 def test_order_online_maps_three_distinct_scopes():
     result = map_website_impacts("Build a bakery website and let customers order online.", [])
     assert len(result) == 1
-    assert len(result[0]["interpretations"]) == 3
-    assert result[0]["interpretations"][0]["effort"] == "low"
-    assert result[0]["interpretations"][2]["effort"] == "high"
+    options = result[0]["interpretations"]
+    assert [item["label"] for item in options] == [
+        "A — Enquiry only",
+        "B — Manual order request",
+        "C — Full online checkout",
+    ]
+    assert options[0]["effort"] == "low"
+    assert options[2]["effort"] == "high"
+    assert options[0]["acceptance_criteria"]
+    assert options[1]["acceptance_criteria"]
+    assert options[2]["acceptance_criteria"]
+    assert options[0]["acceptance_criteria"] != options[2]["acceptance_criteria"]
+
+
+def test_deterministic_mapping_preserves_exact_source_case():
+    result = map_website_impacts("Customers should ORDER ONLINE today.", [])
+    assert result[0]["phrase"] == "ORDER ONLINE"
+    assert result[0]["phrase"] in result[0]["source_quote"]
+
+
+def test_only_the_approved_branch_activates_its_follow_up_questions():
+    enquiry = follow_up_questions_for_selection(
+        "order online", "A — Enquiry only: Visitors submit an enquiry or contact form; no order is created."
+    )
+    manual = follow_up_questions_for_selection(
+        "order online", "B — Manual order request: Visitors submit an order request and the business confirms it manually."
+    )
+    checkout = follow_up_questions_for_selection(
+        "order online", "C — Full online checkout: Visitors use a cart and checkout flow."
+    )
+    assert len(enquiry) == 2
+    assert len(manual) == 3
+    assert len(checkout) == 4
+    assert "payment provider" not in " ".join(q["prompt"] for q in enquiry).casefold()
+    assert "payment provider" in " ".join(q["prompt"] for q in checkout).casefold()
+
+
+def test_unrecognised_free_text_does_not_activate_a_prebuilt_branch():
+    assert follow_up_questions_for_selection("order online", "Something different") == []
+
+
+def test_question_priority_is_deterministic():
+    assert question_priority({"prompt": "Which payment provider is required?"}) == "high"
+    assert question_priority({"prompt": "What calendar date should the website be ready for?"}) == "high"
+    assert question_priority({"prompt": "Which product details should be shown?"}) == "medium"
+    assert question_priority({"prompt": "Do you have a visual reference?"}) == "low"
+
 
 def test_unmatched_ai_ambiguity_is_preserved():
-    item = {"phrase":"modern design","source_quote":"modern design","why_it_matters":"Subjective","interpretations":[]}
+    item = {
+        "phrase": "modern design",
+        "source_quote": "modern design",
+        "why_it_matters": "Subjective",
+        "interpretations": [],
+    }
     result = map_website_impacts("We need a modern design.", [item])
     assert any(x["phrase"] == "modern design" for x in result)
+
+
+def test_manual_fallback_never_marks_unreviewed_text_as_confirmed():
+    result = manual_fallback_analysis("Build a bakery website and let customers order online.")
+    assert result["analysis_mode"] == "manual_fallback"
+    assert result["confirmed"] == []
+    assert "AI provider is unavailable" in result["summary"]
+    assert len(result["ambiguous"][0]["interpretations"]) == 3
+    assert result["questions"][0]["impact"] == "high"
+
+
+def test_ai_confirmed_text_must_match_source_case_exactly(monkeypatch):
+    async def fake_complete_json(system_prompt, user_prompt):
+        return {
+            "project_title": "Bakery site",
+            "summary": "A bakery website.",
+            "confirmed": [{
+                "text": "bakery",
+                "source_quote": "Bakery",
+                "explanation": "Candidate fact.",
+                "status": "confirmed",
+            }],
+            "ambiguous": [],
+            "missing": [],
+            "conflicts": [],
+            "questions": [],
+        }
+
+    monkeypatch.setattr(analyzer, "complete_json", fake_complete_json)
+    result = asyncio.run(analyzer.analyse_message("Bakery website with a contact page."))
+    assert result["confirmed"] == []
+    assert any(item["text"] == "bakery" for item in result["missing"])
+
+
+def test_rule_mapping_returns_an_exact_original_source_span():
+    message = "Please build a bakery. Customers should ORDER ONLINE today."
+    result = map_website_impacts(message, [])
+    branch = result[0]
+    assert message[branch["source_start"]:branch["source_end"]] == branch["source_quote"]
+    assert message[branch["source_start"]:branch["source_end"]].find(branch["phrase"]) >= 0

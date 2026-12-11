@@ -1,97 +1,441 @@
 const $ = (id) => document.getElementById(id);
 let activeProject = null;
-const esc = (value = "") => String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-const api = async (url, options={}) => {
-  const response = await fetch(url, {headers:{"Content-Type":"application/json",...(options.headers||{})},...options});
-  const data = await response.json().catch(()=>({detail:"Unexpected server response."}));
+
+const esc = (value = "") => String(value).replace(/[&<>"']/g, ch => ({
+  "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+}[ch]));
+
+const ownerTokenForActiveProject = () => {
+  if (!activeProject?.id) return null;
+  return localStorage.getItem("briefthread_owner_" + activeProject.id);
+};
+
+const api = async (url, options = {}) => {
+  const ownerToken = ownerTokenForActiveProject();
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(ownerToken ? {"X-Owner-Token": ownerToken} : {}),
+      ...(options.headers || {}),
+    },
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => ({detail:"Unexpected server response."}));
   if (!response.ok) throw new Error(data.detail || "Something went wrong.");
   return data;
 };
-$("clientMessage").addEventListener("input", e => $("charCount").textContent = e.target.value.length.toLocaleString()+" / 12,000");
-$("analyseBtn").addEventListener("click", async () => {
-  const message = $("clientMessage").value.trim();
-  $("errorBox").classList.add("hidden");
-  if (message.length < 20) { showError("Paste a client message with at least 20 characters."); return; }
-  $("analyseBtn").disabled = true; $("analyseBtn").textContent = "Analysing…";
+
+function showError(message) {
+  $("errorBox").textContent = message;
+  $("errorBox").classList.remove("hidden");
+}
+function empty(label) {
+  return '<div class="empty">' + esc(label) + '</div>';
+}
+function shareUrlFor(project) {
+  const path = project.share_path || localStorage.getItem("briefthread_share_" + project.id);
+  return path ? location.origin + path : project.share_url || "";
+}
+function persistProject(project) {
   try {
-    activeProject = await api("/api/projects", {method:"POST",body:JSON.stringify({message,title:$("projectTitle").value.trim()||null})});
-    renderProject(activeProject);
-  } catch (error) { showError(error.message); }
-  finally { $("analyseBtn").disabled = false; $("analyseBtn").innerHTML = 'Analyse request <span>↗</span>'; }
+    localStorage.setItem("briefthread_last_project_id", project.id);
+    if (project.share_path) localStorage.setItem("briefthread_share_" + project.id, project.share_path);
+  } catch (error) {
+    console.warn("BriefThread could not persist this project in browser storage.", error);
+  }
+}
+function restoreSharePath(project) {
+  const path = localStorage.getItem("briefthread_share_" + project.id);
+  return {...project, share_path:path || project.share_path || null, share_url:path ? location.origin + path : project.share_url || ""};
+}
+function applyProjectUpdate(updated) {
+  activeProject = restoreSharePath(updated);
+  renderProject(activeProject);
+}
+
+$("clientMessage").addEventListener("input", event => {
+  $("charCount").textContent = event.target.value.length.toLocaleString() + " / 12,000";
 });
-function showError(message){$("errorBox").textContent=message;$("errorBox").classList.remove("hidden");}
-function empty(label){return '<div class="empty">'+esc(label)+'</div>';}
-function renderFindings(id,items,kind){
-  $(id).innerHTML = items.length ? items.map(item => '<div class="finding-item"><strong>'+esc(item.text||item.phrase)+'</strong>'+(item.explanation?'<div>'+esc(item.explanation)+'</div>':'')+(item.source_quote?'<span class="source">Source: “'+esc(item.source_quote)+'”</span>':'')+'</div>').join("") : empty(kind);
-}
-function renderProject(p){
-  $("workspace").classList.remove("hidden");
-  $("projectHeading").textContent=p.title;
-  $("summaryCard").innerHTML='<strong>AI-generated working summary</strong><p>'+esc(p.analysis.summary)+'</p>';
-  const a=p.analysis;
-  $("confirmedCount").textContent=a.confirmed.length;$("ambiguousCount").textContent=a.ambiguous.length;$("missingCount").textContent=a.missing.length;$("conflictCount").textContent=a.conflicts.length;
-  renderFindings("confirmedList",a.confirmed,"No explicitly confirmed requirements found.");
-  renderFindings("ambiguousList",a.ambiguous,"No grounded ambiguities found.");
-  renderFindings("missingList",a.missing,"No missing details identified.");
-  renderFindings("conflictList",a.conflicts,"No conflicts identified.");
-  $("interpretationList").innerHTML=a.ambiguous.length?a.ambiguous.map(item=>'<article class="interpretation-card"><span class="phrase">SOURCE PHRASE: '+esc(item.phrase)+'</span><p class="source">“'+esc(item.source_quote)+'”</p><p class="quiet">'+esc(item.why_it_matters)+'</p><div class="option-grid">'+(item.interpretations||[]).map(opt=>'<div class="option"><strong>'+esc(opt.label)+'</strong><p>'+esc(opt.meaning)+'</p><div class="tags">'+(opt.deliverables||[]).map(x=>'<span class="tag">'+esc(x)+'</span>').join("")+'</div><p><b>Dependencies:</b> '+esc((opt.dependencies||[]).join(", ")||"None specified")+'</p><span class="impact">Effort: '+esc(opt.effort||"medium")+'</span></div>').join("")+'</div></article>').join(""):empty("No alternative interpretations were generated.");
-  renderQuestions(p.questions);
-  renderReceipts(p);
-  loadBrief();
-  $("workspace").scrollIntoView({behavior:"smooth",block:"start"});
-}
-function renderQuestions(questions){
-  $("questionList").innerHTML=questions.length?questions.map(q=>{
-    const answers=(q.answers||[]).map(answer=>'<div class="answer-row"><div class="answer-meta">'+esc(answer.client_name)+' · '+esc(answer.status)+'</div><div>'+esc(answer.answer)+'</div>'+(answer.status==="pending"?'<textarea class="text-input edit-answer" data-answer="'+esc(answer.id)+'" rows="2">'+esc(answer.answer)+'</textarea><div class="review-actions"><button class="approve-btn" data-review="approve" data-answer="'+esc(answer.id)+'">Approve answer</button><button class="reject-btn" data-review="reject" data-answer="'+esc(answer.id)+'">Reject</button></div>':'')+'</div>').join("");
-    return '<article class="question-card"><div class="impact">'+esc(q.impact)+' IMPACT</div><h3>'+esc(q.prompt)+'</h3><p class="rationale">'+esc(q.rationale)+'</p>'+(q.options||[]).map(opt=>'<div class="source">• '+esc(opt)+'</div>').join("")+answers+'</article>';
-  }).join(""):empty("No clarification questions were generated.");
-  $("questionList").querySelectorAll("[data-review]").forEach(btn=>btn.addEventListener("click",()=>reviewAnswer(btn.dataset.answer,btn.dataset.review)));
-}
-function renderReceipts(project){
-  const decisions=project.decisions||[];
-  const open=(project.questions||[]).filter(q=>!(decisions||[]).some(d=>d.question_id===q.id));
-  if(!decisions.length){
-    $("receiptList").innerHTML=empty("No approved decisions yet. Client responses appear here only after freelancer approval.");
+
+$("analyseBtn").addEventListener("click", async () => {
+  const rawMessage = $("clientMessage").value;
+  $("errorBox").classList.add("hidden");
+  if (rawMessage.trim().length < 20) {
+    showError("Paste a client message with at least 20 non-space characters.");
     return;
   }
-  $("receiptList").innerHTML=decisions.map(decision=>{
-    const question=(project.questions||[]).find(q=>q.id===decision.question_id);
-    if(!question)return "";
-    const ambiguity=(project.analysis.ambiguous||[]).find(item=>question.prompt.toLowerCase().includes(item.phrase.toLowerCase()));
-    const quote=ambiguity?.source_quote||project.original_message;
-    let impact="The approved answer has not been automatically mapped to a specific interpretation. Confirm affected deliverables before estimating.";
-    if(ambiguity){
-      const matched=(ambiguity.interpretations||[]).find(option=>
-        decision.approved_answer.toLowerCase().includes(option.label.toLowerCase())||
-        decision.approved_answer.toLowerCase().includes(option.meaning.toLowerCase())
+  $("analyseBtn").disabled = true;
+  $("analyseBtn").textContent = "Analysing…";
+  try {
+    const created = await api("/api/projects", {
+      method:"POST",
+      body:JSON.stringify({message:rawMessage, title:$("projectTitle").value.trim() || null}),
+    });
+    if (!created.owner_token) throw new Error("The server did not return the project access token. This project cannot be resumed safely.");
+    localStorage.setItem("briefthread_owner_" + created.id, created.owner_token);
+    delete created.owner_token;
+    activeProject = restoreSharePath(created);
+    persistProject(activeProject);
+    renderProject(activeProject);
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    $("analyseBtn").disabled = false;
+    $("analyseBtn").innerHTML = 'Analyse request <span>↗</span>';
+  }
+});
+
+function renderFindings(id, items, emptyMessage) {
+  $(id).innerHTML = items.length
+    ? items.map(item => (
+      '<div class="finding-item"><strong>' + esc(item.text || item.phrase) + '</strong>' +
+      (item.explanation ? '<div>' + esc(item.explanation) + '</div>' : '') +
+      (item.source_quote ? '<span class="source">Source: “' + esc(item.source_quote) + '”</span>' : '') +
+      '</div>'
+    )).join("")
+    : empty(emptyMessage);
+}
+
+function renderProject(project) {
+  $("workspace").classList.remove("hidden");
+  $("projectHeading").textContent = project.title;
+  const manualFallback = project.analysis.analysis_mode === "manual_fallback";
+  $("summaryCard").innerHTML =
+    '<strong>' + (manualFallback ? "Manual fallback — AI provider unavailable" : "AI-generated working summary — candidate only") + '</strong>' +
+    '<p>' + esc(project.analysis.summary) + '</p>' +
+    (project.analysis.analysis_warning ? '<p class="error">' + esc(project.analysis.analysis_warning) + '</p>' : '') +
+    '<p class="quiet">This summary is not an approved requirement. Confirmed findings must be checked against the original wording.</p>';
+
+  const analysis = project.analysis;
+  $("confirmedCount").textContent = analysis.confirmed.length;
+  $("ambiguousCount").textContent = analysis.ambiguous.length;
+  $("missingCount").textContent = analysis.missing.length;
+  $("conflictCount").textContent = analysis.conflicts.length;
+
+  renderFindings("confirmedList", analysis.confirmed, "No explicitly confirmed requirements found.");
+  renderFindings("ambiguousList", analysis.ambiguous, "No grounded ambiguities found.");
+  renderFindings("missingList", analysis.missing, "No missing details identified.");
+  renderFindings("conflictList", analysis.conflicts, "No conflicts identified.");
+
+  $("interpretationList").innerHTML = analysis.ambiguous.length
+    ? analysis.ambiguous.map(item =>
+      '<article class="interpretation-card">' +
+      '<span class="phrase">SOURCE PHRASE: ' + esc(item.phrase) + '</span>' +
+      '<p class="source">“' + esc(item.source_quote) + '”</p>' +
+      '<p class="quiet">' + esc(item.why_it_matters) + '</p>' +
+      '<div class="option-grid">' +
+      (item.interpretations || []).map(option =>
+        '<div class="option"><strong>' + esc(option.label) + '</strong>' +
+        '<p>' + esc(option.meaning) + '</p>' +
+        '<div class="tags">' + (option.deliverables || []).map(value => '<span class="tag">' + esc(value) + '</span>').join("") + '</div>' +
+        '<p><b>Dependencies:</b> ' + esc((option.dependencies || []).join(", ") || "None specified") + '</p>' +
+        '<p><b>Acceptance criteria:</b> ' + esc((option.acceptance_criteria || []).join(" · ") || "To be confirmed") + '</p>' +
+        '<span class="impact">Effort: ' + esc(option.effort || "medium") + '</span></div>'
+      ).join("") +
+      '</div></article>'
+    ).join("")
+    : empty("No alternative interpretations were generated.");
+
+  renderQuestions(project.questions, project.decisions);
+  renderReceipts(project);
+  loadBrief();
+  $("workspace").scrollIntoView({behavior:"smooth", block:"start"});
+}
+
+function renderQuestions(questions, decisions = []) {
+  const activeQuestions = (questions || []).filter(question => question.active !== 0);
+  const decisionIds = new Set((decisions || []).map(decision => decision.question_id));
+
+  $("questionList").innerHTML = activeQuestions.length
+    ? activeQuestions.map(question => {
+      const answers = (question.answers || []).map(answer =>
+        '<div class="answer-row">' +
+        '<div class="answer-meta">' + esc(answer.client_name) + ' · ' + esc(answer.status) + '</div>' +
+        '<div>' + esc(answer.answer) + '</div>' +
+        (answer.status === "pending"
+          ? '<textarea class="text-input edit-answer" data-answer="' + esc(answer.id) + '" rows="2">' + esc(answer.answer) + '</textarea>' +
+            '<div class="review-actions"><button class="approve-btn" data-review="approve" data-answer="' + esc(answer.id) + '">Approve answer</button>' +
+            '<button class="reject-btn" data-review="reject" data-answer="' + esc(answer.id) + '">Reject</button></div>'
+          : '') +
+        '</div>'
+      ).join("");
+
+      return '<article class="question-card freelancer-question" data-question-card="' + esc(question.id) + '">' +
+        '<div class="question-toolbar"><div class="impact">' + esc(question.impact) + ' IMPACT</div>' +
+        '<div class="question-actions">' +
+        (decisionIds.has(question.id) ? '<button class="small-btn" data-reopen="' + esc(question.id) + '">Reopen decision</button>' : '') +
+        '<button class="small-btn" data-edit-toggle="' + esc(question.id) + '">Edit question</button>' +
+        '<button class="small-btn danger-btn" data-remove-question="' + esc(question.id) + '">Remove</button>' +
+        '</div></div>' +
+        '<h3>' + esc(question.prompt) + '</h3><p class="rationale">' + esc(question.rationale) + '</p>' +
+        (question.options || []).map(option => '<div class="source">• ' + esc(option) + '</div>').join("") +
+        '<div class="question-editor hidden" data-question-editor="' + esc(question.id) + '">' +
+        '<label>Question</label><input class="text-input" data-edit-prompt value="' + esc(question.prompt) + '">' +
+        '<label>Why this matters</label><textarea class="text-input" rows="2" data-edit-rationale>' + esc(question.rationale) + '</textarea>' +
+        '<label>Answer options (one per line)</label><textarea class="text-input" rows="3" data-edit-options' + (question.branch_phrase && !question.branch_label ? ' disabled' : '') + '>' + esc((question.options || []).join("\n")) + '</textarea>' + (question.branch_phrase && !question.branch_label ? '<small class="quiet">These options come from the deterministic decision rules and cannot be edited here.</small>' : '') +
+        '<label>Priority</label><select class="text-input" data-edit-impact>' +
+        ["high","medium","low"].map(level => '<option value="' + level + '"' + (question.impact === level ? " selected" : "") + '>' + level + '</option>').join("") +
+        '</select><div class="review-actions"><button class="approve-btn" data-save-question="' + esc(question.id) + '">Save question</button>' +
+        '<button class="small-btn" data-cancel-edit="' + esc(question.id) + '">Cancel</button></div></div>' +
+        answers + '</article>';
+    }).join("")
+    : empty("No active clarification questions. New questions can be activated when an interpretation is approved.");
+
+  $("questionList").querySelectorAll("[data-review]").forEach(button =>
+    button.addEventListener("click", () => reviewAnswer(button.dataset.answer, button.dataset.review))
+  );
+  $("questionList").querySelectorAll("[data-edit-toggle]").forEach(button =>
+    button.addEventListener("click", () => {
+      const editor = $("questionList").querySelector('[data-question-editor="' + button.dataset.editToggle + '"]');
+      editor.classList.toggle("hidden");
+    })
+  );
+  $("questionList").querySelectorAll("[data-cancel-edit]").forEach(button =>
+    button.addEventListener("click", () => {
+      const editor = $("questionList").querySelector('[data-question-editor="' + button.dataset.cancelEdit + '"]');
+      editor.classList.add("hidden");
+    })
+  );
+  $("questionList").querySelectorAll("[data-save-question]").forEach(button =>
+    button.addEventListener("click", () => saveQuestion(button.dataset.saveQuestion))
+  );
+  $("questionList").querySelectorAll("[data-remove-question]").forEach(button =>
+    button.addEventListener("click", () => removeQuestion(button.dataset.removeQuestion))
+  );
+  $("questionList").querySelectorAll("[data-reopen]").forEach(button =>
+    button.addEventListener("click", () => reopenDecision(button.dataset.reopen))
+  );
+}
+
+function renderReceipts(project) {
+  const decisions = project.decisions || [];
+  const activeQuestions = (project.questions || []).filter(question => question.active !== 0);
+  const openQuestions = activeQuestions.filter(question =>
+    !decisions.some(decision => decision.question_id === question.id)
+  );
+  const history = project.decision_history || [];
+
+  if (!decisions.length && !history.length) {
+    $("receiptList").innerHTML = empty("No decision receipts yet. Client responses appear here only after freelancer approval.");
+    return;
+  }
+
+  const currentReceipts = decisions.map(decision => {
+    const question = (project.questions || []).find(item => item.id === decision.question_id);
+    if (!question) return "";
+    const ambiguity = (project.analysis.ambiguous || []).find(item =>
+      question.branch_phrase?.toLowerCase() === item.phrase.toLowerCase()
+    );
+    const sourceQuote = ambiguity?.source_quote || project.original_message;
+    const selectionHistory = history.find(item =>
+      item.question_id === decision.question_id && item.answer_id === decision.answer_id
+    );
+    const answerAuthor = selectionHistory?.client_name || "Client";
+    let impact = "This approved answer has not been mapped to a deterministic interpretation. Confirm affected deliverables before estimating.";
+    if (ambiguity) {
+      const matched = (ambiguity.interpretations || []).find(option =>
+        decision.approved_answer.toLowerCase().startsWith(option.label.toLowerCase())
       );
-      if(matched) impact="Deliverables: "+(matched.deliverables||[]).join(", ")+"\nDependencies: "+(matched.dependencies||[]).join(", ")+"\nEffort: "+matched.effort;
-      else impact="Possible scope branches: "+(ambiguity.interpretations||[]).map(option=>option.label+" — "+(option.deliverables||[]).join(", ")).join(" | ")+"\nThe approved free-text answer still needs mapping to one branch.";
+      if (matched) {
+        impact = "Deliverables: " + (matched.deliverables || []).join(", ") +
+          "\nDependencies: " + (matched.dependencies || []).join(", ") +
+          "\nEffort: " + (matched.effort || "not specified");
+      }
     }
-    return '<article class="receipt-card"><div class="receipt-head"><h3>'+esc(question.prompt)+'</h3><span class="receipt-version">Receipt v1</span></div><div class="receipt-grid"><div class="receipt-field"><small>Original wording</small><p>'+esc(quote)+'</p></div><div class="receipt-field"><small>Client choice approved</small><p>'+esc(decision.approved_answer)+'</p></div><div class="receipt-field receipt-full"><small>Affected deliverables and dependencies</small><p>'+esc(impact)+'</p></div><div class="receipt-field receipt-full"><small>Unresolved questions</small><p>'+esc(open.map(q=>q.prompt).join("\\n")||"No unresolved questions.")+'</p></div></div><div class="receipt-head" style="margin-top:12px"><span class="receipt-status">✓ APPROVED BY FREELANCER</span><span class="quiet">'+esc(decision.approved_at||"")+'</span></div></article>';
+    const prior = history.filter(item =>
+      item.question_id === decision.question_id && item.version < (decision.version || 1)
+    );
+    return '<article class="receipt-card"><div class="receipt-head"><h3>' + esc(question.prompt) + '</h3>' +
+      '<span class="receipt-version">Receipt v' + esc(decision.version || 1) + '</span></div>' +
+      '<div class="receipt-grid">' +
+      '<div class="receipt-field"><small>Original wording</small><p>' + esc(sourceQuote) + '</p></div>' +
+      '<div class="receipt-field"><small>Client response</small><p>' + esc(answerAuthor + ": " + (selectionHistory?.submitted_answer || decision.approved_answer)) + '</p></div>' +
+      '<div class="receipt-field"><small>Freelancer-approved choice</small><p>' + esc(decision.approved_answer) + '</p></div>' +
+      '<div class="receipt-field receipt-full"><small>Affected deliverables and dependencies</small><p>' + esc(impact) + '</p></div>' +
+      '<div class="receipt-field receipt-full"><small>Unresolved questions</small><p>' + esc(openQuestions.map(item => item.prompt).join("\n") || "No unresolved questions.") + '</p></div>' +
+      (prior.length ? '<div class="receipt-field receipt-full"><small>Previous decision versions</small><p>' +
+        prior.map(item => "v" + item.version + " — " + item.status + ": " + item.submitted_answer).map(esc).join("\n") +
+        '</p></div>' : '') +
+      '</div><div class="receipt-head receipt-footer"><span class="receipt-status">✓ APPROVED BY FREELANCER</span>' +
+      '<span class="quiet">' + esc(decision.approved_at || "") + '</span>' +
+      '<button class="small-btn" data-reopen="' + esc(question.id) + '">Reopen decision</button></div></article>';
   }).join("");
+
+  const historical = history.filter(item =>
+    !decisions.some(decision => decision.question_id === item.question_id && decision.answer_id === item.answer_id)
+  ).map(item => {
+    const question = (project.questions || []).find(candidate => candidate.id === item.question_id);
+    return '<article class="history-item"><strong>' + esc(question?.prompt || "Removed question") +
+      ' · v' + esc(item.version) + ' · ' + esc(item.status) + '</strong><p>' +
+      esc(item.client_name + ": " + item.submitted_answer) + '</p></article>';
+  }).join("");
+
+  $("receiptList").innerHTML = (currentReceipts || "") + (historical
+    ? '<section class="decision-history"><h3>Decision history</h3>' + historical + '</section>'
+    : '');
+  $("receiptList").querySelectorAll("[data-reopen]").forEach(button =>
+    button.addEventListener("click", () => reopenDecision(button.dataset.reopen))
+  );
 }
-async function reviewAnswer(answerId,action){
-  const edited=$("questionList").querySelector('[data-answer="'+answerId+'"].edit-answer');
-  try{
-    const updated=await api('/api/projects/'+activeProject.id+'/answers/'+answerId+'/review',{method:"POST",body:JSON.stringify({approved:action==="approve",edited_answer:edited?edited.value:null})});
-    activeProject=updated;renderQuestions(updated.questions);renderReceipts(updated);loadBrief();
-  }catch(e){alert(e.message);}
+
+async function reviewAnswer(answerId, action) {
+  const editor = $("questionList").querySelector('[data-answer="' + answerId + '"].edit-answer');
+  try {
+    const before = new Set(activeProject.questions.map(question => question.id));
+    const updated = await api(
+      "/api/projects/" + activeProject.id + "/answers/" + answerId + "/review",
+      {
+        method:"POST",
+        body:JSON.stringify({
+          approved:action === "approve",
+          edited_answer:editor ? editor.value : null,
+        }),
+      }
+    );
+    applyProjectUpdate(updated);
+    const activated = updated.questions.filter(question =>
+      !before.has(question.id) && question.active !== 0
+    );
+    if (action === "approve" && activated.length) {
+      $("branchActivationNote").textContent =
+        activated.length + " branch-specific follow-up question(s) are now active. Ask the client to refresh the same link.";
+      $("branchActivationNote").classList.remove("hidden");
+    }
+  } catch (error) {
+    alert(error.message);
+  }
 }
-async function loadBrief(){
-  if(!activeProject)return;
-  try{$("briefOutput").value=(await api('/api/projects/'+activeProject.id+'/brief')).markdown;}
-  catch(e){$("briefOutput").value="Could not load brief: "+e.message;}
+
+async function reopenDecision(questionId) {
+  try {
+    const updated = await api(
+      "/api/projects/" + activeProject.id + "/decisions/" + questionId + "/reopen",
+      {method:"POST"}
+    );
+    applyProjectUpdate(updated);
+    $("branchActivationNote").textContent =
+      "Decision reopened. The old dependent questions have been retired. Ask the client to refresh the link and choose again.";
+    $("branchActivationNote").classList.remove("hidden");
+  } catch (error) {
+    alert(error.message);
+  }
 }
-$("refreshBrief").addEventListener("click",loadBrief);
-$("briefBtn").addEventListener("click",()=>$("briefSection").scrollIntoView({behavior:"smooth"}));
-$("shareBtn").addEventListener("click",async()=>{
-  if(!activeProject)return;
-  const url=location.origin+"/share/"+activeProject.id;
-  try{await navigator.clipboard.writeText(url);$("shareBtn").textContent="Link copied ✓";}
-  catch{$("shareBtn").textContent=url;}
+
+async function saveQuestion(questionId) {
+  const editor = $("questionList").querySelector('[data-question-editor="' + questionId + '"]');
+  try {
+    const updated = await api(
+      "/api/projects/" + activeProject.id + "/questions/" + questionId,
+      {
+        method:"PATCH",
+        body:JSON.stringify({
+          prompt:editor.querySelector("[data-edit-prompt]").value,
+          rationale:editor.querySelector("[data-edit-rationale]").value,
+          options:editor.querySelector("[data-edit-options]").value.split("\n"),
+          impact:editor.querySelector("[data-edit-impact]").value,
+        }),
+      }
+    );
+    applyProjectUpdate(updated);
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function removeQuestion(questionId) {
+  if (!window.confirm("Remove this question from the active workflow? Its decision history will be retained.")) return;
+  try {
+    const updated = await api(
+      "/api/projects/" + activeProject.id + "/questions/" + questionId,
+      {method:"DELETE"}
+    );
+    applyProjectUpdate(updated);
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function loadBrief() {
+  if (!activeProject) return;
+  try {
+    $("briefOutput").value = (await api("/api/projects/" + activeProject.id + "/brief")).markdown;
+  } catch (error) {
+    $("briefOutput").value = "Could not load brief: " + error.message;
+  }
+}
+
+$("refreshBrief").addEventListener("click", loadBrief);
+$("briefBtn").addEventListener("click", () =>
+  $("briefSection").scrollIntoView({behavior:"smooth"})
+);
+
+$("shareBtn").addEventListener("click", async () => {
+  const url = shareUrlFor(activeProject || {});
+  if (!url) {
+    showError("Create or restore a project before copying its client link.");
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    $("shareBtn").textContent = "Link copied ✓";
+  } catch {
+    $("shareBtn").textContent = url;
+  }
 });
-$("copyBrief").addEventListener("click",async()=>{
-  try{await navigator.clipboard.writeText($("briefOutput").value);$("copyBrief").textContent="Copied ✓";}
-  catch{$("copyBrief").textContent="Select and copy";}
+
+$("rotateShareBtn").addEventListener("click", async () => {
+  if (!activeProject) return;
+  const button = $("rotateShareBtn");
+  button.disabled = true;
+  button.textContent = "Replacing…";
+  try {
+    const result = await api(
+      "/api/projects/" + activeProject.id + "/share-link/rotate",
+      {method:"POST"}
+    );
+    activeProject.share_path = result.share_path;
+    activeProject.share_url = location.origin + result.share_path;
+    localStorage.setItem("briefthread_share_" + activeProject.id, result.share_path);
+    await navigator.clipboard.writeText(activeProject.share_url);
+    button.textContent = "New link copied ✓";
+  } catch (error) {
+    showError(error.message);
+    button.textContent = "Replace client link";
+  } finally {
+    button.disabled = false;
+  }
 });
+
+$("copyBrief").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("briefOutput").value);
+    $("copyBrief").textContent = "Copied ✓";
+  } catch {
+    $("copyBrief").textContent = "Select and copy";
+  }
+});
+
+async function restoreLastProject() {
+  let projectId = null;
+  try {
+    projectId = localStorage.getItem("briefthread_last_project_id");
+  } catch {
+    return;
+  }
+  if (!projectId) return;
+  const token = localStorage.getItem("briefthread_owner_" + projectId);
+  if (!token) return;
+
+  activeProject = {id:projectId};
+  try {
+    const restored = await api("/api/projects/" + encodeURIComponent(projectId));
+    activeProject = restoreSharePath(restored);
+    renderProject(activeProject);
+  } catch (error) {
+    activeProject = null;
+    showError("The last project could not be restored in this browser: " + error.message);
+  }
+}
+
+restoreLastProject();

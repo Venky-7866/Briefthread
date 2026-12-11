@@ -5,47 +5,49 @@ An evidence-first project-scoping workspace for freelancers, initially focused o
 ## Round 2 core workflow
 
 1. Paste and preserve the original client request.
-2. Analyse the request into confirmed wording, ambiguous wording, missing decisions and apparent conflicts.
-3. Reject a proposed confirmed requirement unless its claim is copied verbatim from an exact source quote.
-4. Compare plausible interpretations of high-impact phrases.
-5. Map each interpretation to deliverables, dependencies and effort using deterministic website-project rules.
-6. Share clarification questions with the client.
-7. Keep client answers pending until the freelancer reviews and approves them.
-8. Generate an editable brief from original evidence and approved decisions; keep unresolved items open.
+2. Analyse the request into source-linked confirmed wording, ambiguous wording, missing decisions and candidate conflicts.
+3. Reject a proposed confirmed requirement unless its claim matches an exact source quote, including letter case.
+4. Compare the three deterministic interpretations of website ordering: enquiry, manual order request and full checkout.
+5. Map each interpretation to deliverables, dependencies and effort using the website-project rule library.
+6. Share clarification questions through a random client link.
+7. Let the client select a proposed interpretation or provide another answer. Answers remain pending until the freelancer reviews them.
+8. Activate only the selected branch's dependent questions after freelancer approval; unselected branch questions are not activated.
+9. Generate an editable brief from source evidence and approved decisions. Unresolved items remain open or marked "To be confirmed".
 
 ## Stack
 
 - Frontend: HTML, CSS and vanilla JavaScript
 - Backend: Python and FastAPI
-- AI: OpenRouter Chat Completions API (server-side only)
-- Validation: Pydantic and exact source-span checks
-- Local database: SQLite
-- Hosted database: PostgreSQL via Neon
+- LLM integration: provider-neutral JSON completion interface; OpenRouter is the configured adapter (server-side only)
+- Validation: Pydantic and exact source-quote checks
+- Decision logic: deterministic Python website-project rules and JSON data
+- Storage: SQLite, as selected in the Round 1 architecture
 - Hosting: one Render Web Service for the frontend and backend
 - Tests: Pytest and GitHub Actions
 
 ## Local setup
 
-```powershell
+\`\`\`powershell
 python -m venv .venv
 .venv\\Scripts\\activate
 pip install -r requirements.txt
 Copy-Item .env.example .env
 uvicorn backend.app.main:app --reload
-```
+\`\`\`
 
-Add your OpenRouter key to the local, untracked `.env` file. Without `DATABASE_URL`, the app uses SQLite locally. Set `DATABASE_URL` to use PostgreSQL.
+Add your OpenRouter key to the local, untracked `.env` file. The app uses SQLite at `DATABASE_PATH`; the Round 2 demo does not require an external database.
 
 ## Deployment
 
-See [DEPLOYMENT.md](DEPLOYMENT.md). The intended deployment is Render + Neon PostgreSQL + OpenRouter.
+See [DEPLOYMENT.md](DEPLOYMENT.md). The planned deployment is one Render Web Service using the same FastAPI app for the frontend and backend.
 
 ## Product boundaries and competition integrity
 
-- AI output is a proposal, not ground truth.
+- AI output is a proposal, not ground truth. If OpenRouter is unavailable, a clearly labelled manual fallback preserves the original message and makes no AI-confirmed claims.
 - Only exact source-grounded wording is classified as confirmed.
-- Alternative interpretations are explicitly presented as possibilities.
+- Alternative interpretations are presented as possibilities; deterministic rules map their scope impacts.
 - Client answers are never approved automatically.
-- Only freelancer-approved decisions enter the approved-decisions section of the brief.
-- This MVP focuses on website-development scoping. It is not a CRM, invoicing, contract-signing or autonomous messaging platform.
-- The application is a hackathon MVP, not production-secure multi-tenant software. Use synthetic data for judging and do not claim production readiness.
+- Only freelancer-approved decisions enter the approved scope in the brief.
+- Freelancer-only project actions require the owner token. Client links use revocable random tokens; replacing a link invalidates the previous one.
+- This MVP focuses on website-development scoping. It is not a CRM, invoicing, contract-signing or autonomous messaging platform. It does not monitor inboxes.
+- This is a hackathon MVP, not production-ready multi-tenant software. Use synthetic data for judging and do not claim production readiness.
