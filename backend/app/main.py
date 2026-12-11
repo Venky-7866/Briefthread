@@ -92,6 +92,7 @@ def load_project(project_id: str):
             raise HTTPException(status_code=404, detail="Project not found.")
         project = dict(row)
         project.pop("owner_token_hash", None)
+        project.pop("share_token_hash", None)
         project["analysis"] = json_load(project.pop("analysis_json"), {})
         questions = conn.execute("SELECT * FROM questions WHERE project_id=? ORDER BY sort_order", (project_id,)).fetchall()
         project["questions"] = []
@@ -206,6 +207,25 @@ def review_answer(project_id: str, answer_id: str, payload: ReviewAnswerRequest,
                         ),
                     )
                     next_order += 1
+
+                # Keep the full active question list ordered by explicit rule priority.
+                ranked_rows = conn.execute(
+                    "SELECT id, impact, sort_order FROM questions WHERE project_id=?",
+                    (project_id,),
+                ).fetchall()
+                ranked_rows = sorted(
+                    ranked_rows,
+                    key=lambda item: (
+                        priority_order.get(item["impact"], 2),
+                        item["sort_order"],
+                    ),
+                )
+                for position, item in enumerate(ranked_rows):
+                    if item["sort_order"] != position:
+                        conn.execute(
+                            "UPDATE questions SET sort_order=? WHERE id=?",
+                            (position, item["id"]),
+                        )
                 break
         else:
             conn.execute("UPDATE answers SET status='rejected' WHERE id=?", (answer_id,))
