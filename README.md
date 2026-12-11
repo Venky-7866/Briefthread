@@ -15,6 +15,18 @@ An evidence-first project-scoping workspace for freelancers, initially focused o
 9. Let the freelancer edit or remove poor clarification suggestions. Reopening a decision retires the previous branch and preserves its versioned history.
 10. Generate an editable brief from source evidence and approved decisions, including the selected branch's acceptance criteria. Unresolved items remain open or marked "To be confirmed".
 
+## Selected-message Chrome extension (prototype)
+
+A Manifest V3 extension lives in `browser-extension/`. It uses only `activeTab`, `scripting` and `clipboardWrite`; it has no website host permissions, background worker, remote code or network request. The user selects text on the active page, captures it into the popup, reviews/edits it, then explicitly copies it and pastes it into BriefThread. It never submits a message automatically.
+
+To try it in Chrome:
+1. Open `chrome://extensions` and enable Developer mode.
+2. Choose **Load unpacked** and select the repository's `browser-extension` folder.
+3. Select text on a page, open the extension, choose **Capture selected text**, review it, then choose **Copy text**.
+4. Open BriefThread and paste the text manually.
+
+This is a local prototype, not a published Chrome Web Store extension.
+
 ## Stack
 
 - Frontend: HTML, CSS and vanilla JavaScript
