@@ -130,6 +130,7 @@ function renderProject(project) {
         '<p>' + esc(option.meaning) + '</p>' +
         '<div class="tags">' + (option.deliverables || []).map(value => '<span class="tag">' + esc(value) + '</span>').join("") + '</div>' +
         '<p><b>Dependencies:</b> ' + esc((option.dependencies || []).join(", ") || "None specified") + '</p>' +
+        '<p><b>Acceptance criteria:</b> ' + esc((option.acceptance_criteria || []).join(" · ") || "To be confirmed") + '</p>' +
         '<span class="impact">Effort: ' + esc(option.effort || "medium") + '</span></div>'
       ).join("") +
       '</div></article>'
