@@ -35,7 +35,7 @@ Copy-Item .env.example .env
 uvicorn backend.app.main:app --reload
 \`\`\`
 
-Add your OpenRouter key to the local, untracked \`.env\` file. Without \`DATABASE_URL\`, the app uses SQLite at \`DATABASE_PATH\`. The Round 2 demo does not require an external database.
+Add your OpenRouter key to the local, untracked `.env` file. The app uses SQLite at `DATABASE_PATH`; the Round 2 demo does not require an external database.
 
 ## Deployment
 
