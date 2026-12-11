@@ -1,32 +1,44 @@
 import json
+import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
+from collections.abc import Mapping
 
-from .config import DATABASE_PATH
+from .config import DATABASE_PATH, TURSO_AUTH_TOKEN, TURSO_DATABASE_URL
 
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def connect():
-    """Open the SQLite database selected in the Round 1 architecture."""
-    Path(DATABASE_PATH).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DATABASE_PATH, timeout=15)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA busy_timeout = 15000")
-    return SQLiteConnection(conn)
+class DatabaseCursor:
+    """Normalize SQLite/libSQL result rows to the mapping interface used by the app."""
+    def __init__(self, cursor):
+        self.cursor = cursor
+
+    def _convert(self, row):
+        if row is None:
+            return None
+        if isinstance(row, Mapping):
+            return dict(row)
+        columns = [item[0] for item in (self.cursor.description or [])]
+        return dict(zip(columns, row))
+
+    def fetchone(self):
+        return self._convert(self.cursor.fetchone())
+
+    def fetchall(self):
+        return [self._convert(row) for row in self.cursor.fetchall()]
 
 
-class SQLiteConnection:
-    """Context-managed SQLite connection with deterministic cleanup."""
-    def __init__(self, raw: sqlite3.Connection):
+class DatabaseConnection:
+    """Small compatibility wrapper for local SQLite and hosted Turso/libSQL."""
+    def __init__(self, raw):
         self.raw = raw
 
     def execute(self, query, params=()):
-        return self.raw.execute(query, params)
+        return DatabaseCursor(self.raw.execute(query, params))
 
     def commit(self):
         return self.raw.commit()
@@ -42,7 +54,28 @@ class SQLiteConnection:
             self.raw.close()
 
 
-def _columns(conn: SQLiteConnection, table: str) -> set[str]:
+def connect():
+    if bool(TURSO_DATABASE_URL) != bool(TURSO_AUTH_TOKEN):
+        raise RuntimeError("Both TURSO_DATABASE_URL and TURSO_AUTH_TOKEN must be configured.")
+
+    if TURSO_DATABASE_URL:
+        import libsql
+        raw = libsql.connect(
+            database=TURSO_DATABASE_URL,
+            auth_token=TURSO_AUTH_TOKEN,
+        )
+        return DatabaseConnection(raw)
+
+    # Local SQLite remains available for development and automated tests.
+    Path(DATABASE_PATH).parent.mkdir(parents=True, exist_ok=True)
+    raw = sqlite3.connect(DATABASE_PATH, timeout=15)
+    raw.row_factory = sqlite3.Row
+    raw.execute("PRAGMA foreign_keys = ON")
+    raw.execute("PRAGMA busy_timeout = 15000")
+    return DatabaseConnection(raw)
+
+
+def _columns(conn: DatabaseConnection, table: str) -> set[str]:
     return {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
 
 
@@ -55,6 +88,7 @@ def init_db():
             analysis_json TEXT NOT NULL,
             owner_token_hash TEXT,
             share_token_hash TEXT,
+            owner_id TEXT,
             status TEXT NOT NULL DEFAULT 'analysed',
             created_at TEXT NOT NULL
         )""",
@@ -108,12 +142,13 @@ def init_db():
         for statement in statements:
             conn.execute(statement)
 
-        # Backward-compatible SQLite migrations for existing Round 2 databases.
         project_columns = _columns(conn, "projects")
         if "owner_token_hash" not in project_columns:
             conn.execute("ALTER TABLE projects ADD COLUMN owner_token_hash TEXT")
         if "share_token_hash" not in project_columns:
             conn.execute("ALTER TABLE projects ADD COLUMN share_token_hash TEXT")
+        if "owner_id" not in project_columns:
+            conn.execute("ALTER TABLE projects ADD COLUMN owner_id TEXT")
 
         question_columns = _columns(conn, "questions")
         if "active" not in question_columns:
@@ -131,6 +166,10 @@ def init_db():
         if "reviewed_by" not in history_columns:
             conn.execute("ALTER TABLE decision_history ADD COLUMN reviewed_by TEXT NOT NULL DEFAULT 'Freelancer'")
 
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_projects_owner_created "
+            "ON projects(owner_id, created_at)"
+        )
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_questions_project_active "
             "ON questions(project_id, active, sort_order)"
