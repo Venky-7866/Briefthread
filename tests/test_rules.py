@@ -1,3 +1,7 @@
+import asyncio
+
+from backend.app.services import analyzer
+from backend.app.services.analyzer import manual_fallback_analysis
 from backend.app.services.rules import (
     follow_up_questions_for_selection,
     map_website_impacts,
@@ -60,3 +64,35 @@ def test_unmatched_ai_ambiguity_is_preserved():
     }
     result = map_website_impacts("We need a modern design.", [item])
     assert any(x["phrase"] == "modern design" for x in result)
+
+
+def test_manual_fallback_never_marks_unreviewed_text_as_confirmed():
+    result = manual_fallback_analysis("Build a bakery website and let customers order online.")
+    assert result["analysis_mode"] == "manual_fallback"
+    assert result["confirmed"] == []
+    assert "AI provider is unavailable" in result["summary"]
+    assert len(result["ambiguous"][0]["interpretations"]) == 3
+    assert result["questions"][0]["impact"] == "high"
+
+
+def test_ai_confirmed_text_must_match_source_case_exactly(monkeypatch):
+    async def fake_complete_json(system_prompt, user_prompt):
+        return {
+            "project_title": "Bakery site",
+            "summary": "A bakery website.",
+            "confirmed": [{
+                "text": "bakery",
+                "source_quote": "Bakery",
+                "explanation": "Candidate fact.",
+                "status": "confirmed",
+            }],
+            "ambiguous": [],
+            "missing": [],
+            "conflicts": [],
+            "questions": [],
+        }
+
+    monkeypatch.setattr(analyzer, "complete_json", fake_complete_json)
+    result = asyncio.run(analyzer.analyse_message("Bakery website with a contact page."))
+    assert result["confirmed"] == []
+    assert any(item["text"] == "bakery" for item in result["missing"])
