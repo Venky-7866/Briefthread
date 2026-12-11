@@ -326,24 +326,31 @@ def submit_client_answer(
     payload: ClientAnswerRequest,
 ):
     project_id = resolve_share_project_id(share_token)
-    project = load_project(project_id)
-    question = next(
-        (item for item in project["questions"] if item["id"] == question_id),
-        None,
-    )
-    if not question or not question["active"]:
-        raise HTTPException(status_code=404, detail="Active question not found.")
-    if any(
-        answer["status"] in ("pending", "approved")
-        for answer in question["answers"]
-    ):
-        raise HTTPException(
-            status_code=409,
-            detail="This question already has an answer awaiting review or an approved decision.",
-        )
-
     answer_id = str(uuid.uuid4())
+
+    # One immediate write transaction prevents two simultaneous client submissions
+    # from both passing the pending-answer check.
     with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        question = conn.execute(
+            "SELECT id,active FROM questions WHERE id=? AND project_id=?",
+            (question_id, project_id),
+        ).fetchone()
+        if not question or not question["active"]:
+            raise HTTPException(status_code=404, detail="Active question not found.")
+
+        existing = conn.execute(
+            """SELECT id FROM answers
+               WHERE question_id=? AND status IN ('pending','approved')
+               LIMIT 1""",
+            (question_id,),
+        ).fetchone()
+        if existing:
+            raise HTTPException(
+                status_code=409,
+                detail="This question already has an answer awaiting review or an approved decision.",
+            )
+
         conn.execute(
             """INSERT INTO answers
                (id,question_id,answer,client_name,status,created_at)
@@ -358,6 +365,7 @@ def submit_client_answer(
             ),
         )
         conn.commit()
+
     return {
         "status": "pending_review",
         "message": "Your answer has been sent to the freelancer for review.",
@@ -374,6 +382,7 @@ def review_answer(
 ):
     verify_owner(project_id, x_owner_token)
     with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
             """SELECT a.*, q.id AS qid, q.prompt AS question_prompt,
                       q.branch_phrase, q.branch_label, q.active AS question_active
@@ -529,6 +538,7 @@ def reopen_decision(
 ):
     verify_owner(project_id, x_owner_token)
     with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         question = conn.execute(
             "SELECT * FROM questions WHERE id=? AND project_id=?",
             (question_id, project_id),
