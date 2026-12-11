@@ -697,3 +697,21 @@ footer span:first-child { color: #66738a; font-weight: 700; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+
+/* Clerk's documented stable element hook keeps its primary action on-brand. */
+#clerkSignIn .briefthread-clerk-primary,
+#clerkSignIn .cl-formButtonPrimary {
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+  color: #fff !important;
+  background: linear-gradient(135deg, #354bc0, #5369e8) !important;
+  box-shadow: 0 7px 16px rgba(55, 75, 155, .18) !important;
+  font-family: 'DM Sans', sans-serif !important;
+  font-weight: 700 !important;
+}
+#clerkSignIn .briefthread-clerk-primary:hover,
+#clerkSignIn .cl-formButtonPrimary:hover {
+  background: linear-gradient(135deg, #293da9, #465bd7) !important;
+  box-shadow: 0 9px 19px rgba(55, 75, 155, .23) !important;
+}
