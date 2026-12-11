@@ -2,7 +2,9 @@ const $ = (id) => document.getElementById(id);
 let activeProject = null;
 const esc = (value = "") => String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const api = async (url, options={}) => {
-  const response = await fetch(url, {headers:{"Content-Type":"application/json",...(options.headers||{})},...options});
+  const ownerToken = activeProject?.id ? sessionStorage.getItem("briefthread_owner_"+activeProject.id) : null;
+  const authHeaders = ownerToken ? {"X-Owner-Token":ownerToken} : {};
+  const response = await fetch(url, {headers:{"Content-Type":"application/json",...authHeaders,...(options.headers||{})},...options});
   const data = await response.json().catch(()=>({detail:"Unexpected server response."}));
   if (!response.ok) throw new Error(data.detail || "Something went wrong.");
   return data;
@@ -14,7 +16,12 @@ $("analyseBtn").addEventListener("click", async () => {
   if (message.length < 20) { showError("Paste a client message with at least 20 characters."); return; }
   $("analyseBtn").disabled = true; $("analyseBtn").textContent = "Analysing…";
   try {
-    activeProject = await api("/api/projects", {method:"POST",body:JSON.stringify({message,title:$("projectTitle").value.trim()||null})});
+    const created = await api("/api/projects", {method:"POST",body:JSON.stringify({message,title:$("projectTitle").value.trim()||null})});
+    if(created.owner_token){
+      sessionStorage.setItem("briefthread_owner_"+created.id,created.owner_token);
+      delete created.owner_token;
+    }
+    activeProject = created;
     renderProject(activeProject);
   } catch (error) { showError(error.message); }
   finally { $("analyseBtn").disabled = false; $("analyseBtn").innerHTML = 'Analyse request <span>↗</span>'; }
