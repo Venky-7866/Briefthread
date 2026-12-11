@@ -59,6 +59,10 @@
     await window.Clerk.load({
       ui: { ClerkUI: window.__internal_ClerkUICtor },
       appearance: {
+        theme: "simple",
+        elements: {
+          formButtonPrimary: "briefthread-clerk-primary",
+        },
         variables: {
           colorPrimary: "#4b63e6",
           colorForeground: "#172235",
