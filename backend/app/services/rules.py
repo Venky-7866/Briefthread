@@ -178,6 +178,35 @@ def question_priority(question: dict) -> str:
         return "medium"
     return "low"
 
+def _rule_for_deterministic_ambiguity(ambiguity: dict) -> dict | None:
+    phrase = str(ambiguity.get("phrase", "")).casefold().strip()
+    if ambiguity.get("mapping_source") != "deterministic_website_rule":
+        return None
+    for rule in WEBSITE_DECISION_RULES:
+        aliases = [rule["phrase"], *rule["keywords"]]
+        if any(
+            phrase == alias.casefold()
+            or phrase in alias.casefold()
+            or alias.casefold() in phrase
+            for alias in aliases
+        ):
+            return rule
+    return None
+
+
+def _ai_ambiguity_overlaps_deterministic_branch(candidate: dict, mapped: list[dict]) -> bool:
+    """Suppress a second AI ambiguity when its wording is already resolved by a rule branch."""
+    candidate_phrase = str(candidate.get("phrase", "")).casefold()
+    for existing in mapped:
+        rule = _rule_for_deterministic_ambiguity(existing)
+        if not rule:
+            continue
+        for term in rule.get("question_overlap_terms", []):
+            if re.search(rf"(?<!\\w){re.escape(term.casefold())}(?!\\w)", candidate_phrase):
+                return True
+    return False
+
+
 def map_website_impacts(message: str, ai_ambiguities: list[dict]) -> list[dict]:
     mapped = []
     for rule in WEBSITE_DECISION_RULES:
@@ -224,8 +253,12 @@ def map_website_impacts(message: str, ai_ambiguities: list[dict]) -> list[dict]:
 
     known = {item["phrase"].casefold() for item in mapped}
     for item in ai_ambiguities:
-        if item.get("phrase", "").casefold() not in known:
-            mapped.append({**item, "mapping_source": "ai_candidate"})
+        candidate_phrase = item.get("phrase", "").casefold()
+        if candidate_phrase in known:
+            continue
+        if _ai_ambiguity_overlaps_deterministic_branch(item, mapped):
+            continue
+        mapped.append({**item, "mapping_source": "ai_candidate"})
     return mapped
 
 def get_branch_selection(phrase: str, selected_answer: str) -> dict | None:

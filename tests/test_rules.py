@@ -219,3 +219,44 @@ def test_ai_questions_already_covered_by_order_branch_are_removed(monkeypatch):
     assert any("brand colours" in prompt.casefold() for prompt in prompts)
     assert not any("pay online" in prompt.casefold() for prompt in prompts)
     assert not any("cart and checkout" in prompt.casefold() for prompt in prompts)
+
+
+
+def test_ai_ambiguity_about_manual_order_vs_checkout_is_covered_by_order_branch():
+    message = (
+        "Customers should be able to order online, but we have not decided whether "
+        "this means sending an order request for manual confirmation or paying through checkout."
+    )
+    ai_candidate = {
+        "phrase": "we have not decided whether this means sending an order request for manual confirmation or paying through checkout",
+        "source_quote": "we have not decided whether this means sending an order request for manual confirmation or paying through checkout",
+        "why_it_matters": "The ordering workflow is unclear.",
+        "interpretations": [
+            {"label": "A", "meaning": "Manual order request"},
+            {"label": "B", "meaning": "Online checkout"},
+        ],
+    }
+
+    result = map_website_impacts(message, [ai_candidate])
+
+    assert len(result) == 1
+    assert result[0]["mapping_source"] == "deterministic_website_rule"
+    assert result[0]["phrase"] == "order online"
+
+
+def test_unrelated_ai_ambiguity_is_preserved_when_order_branch_is_present():
+    message = "Customers should order online. The design should feel modern."
+    ai_candidate = {
+        "phrase": "modern",
+        "source_quote": "modern",
+        "why_it_matters": "Visual direction is subjective.",
+        "interpretations": [
+            {"label": "A", "meaning": "Minimal"},
+            {"label": "B", "meaning": "Decorative"},
+        ],
+    }
+
+    result = map_website_impacts(message, [ai_candidate])
+
+    assert any(item["mapping_source"] == "deterministic_website_rule" for item in result)
+    assert any(item["phrase"] == "modern" and item["mapping_source"] == "ai_candidate" for item in result)
