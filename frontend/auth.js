@@ -91,9 +91,12 @@
   }
 
   let mountedAuthMode = null;
+  let pendingAuthMode = null;
+  let authMountToken = 0;
   let userButtonMounted = false;
 
   function unmountAuthComponent() {
+    if (!window.Clerk || !mountedAuthMode) return;
     if (mountedAuthMode === "sign-in") {
       window.Clerk.unmountSignIn(signInContainer);
     } else if (mountedAuthMode === "sign-up") {
@@ -103,7 +106,7 @@
   }
 
   function currentAuthMode() {
-    return /^#\/sign-up(?:[/?]|$)/.test(window.location.hash) ? "sign-up" : "sign-in";
+    return /^#\\/sign-up(?:[/?]|$)/.test(window.location.hash) ? "sign-up" : "sign-in";
   }
 
   function renderAuthComponent() {
@@ -111,31 +114,40 @@
     authSwitchPrompt.textContent = mode === "sign-up" ? "Already have an account?" : "New to BriefThread?";
     authSwitchLink.textContent = mode === "sign-up" ? "Sign in" : "Create an account";
     authSwitchLink.href = mode === "sign-up" ? "#/sign-in" : "#/sign-up";
-    if (mountedAuthMode === mode) return;
+    if (mountedAuthMode === mode || pendingAuthMode === mode) return;
 
+    const token = ++authMountToken;
+    pendingAuthMode = mode;
     unmountAuthComponent();
     signInContainer.replaceChildren();
 
-    if (mode === "sign-up") {
-      authCardEyebrow.textContent = "GET STARTED";
-      authCardTitle.textContent = "Create your account";
-      authCardDescription.textContent = "Set up your BriefThread workspace and keep every project decision clear.";
-      window.Clerk.mountSignUp(signInContainer, {
-        routing: "hash",
-        signInUrl: `${window.location.origin}/#/sign-in`,
-        appearance: clerkAppearance,
-      });
-    } else {
-      authCardEyebrow.textContent = "YOUR WORKSPACE";
-      authCardTitle.textContent = "Welcome back";
-      authCardDescription.textContent = "Sign in to manage your projects and review client decisions.";
-      window.Clerk.mountSignIn(signInContainer, {
-        routing: "hash",
-        signUpUrl: `${window.location.origin}/#/sign-up`,
-        appearance: clerkAppearance,
-      });
-    }
-    mountedAuthMode = mode;
+    // Mount on the next paint after Clerk has fully removed the previous form.
+    // The app-owned switch handles navigation, so Clerk's hosted-page URLs are not needed.
+    window.requestAnimationFrame(() => {
+      if (token !== authMountToken || currentAuthMode() !== mode) {
+        if (pendingAuthMode === mode) pendingAuthMode = null;
+        return;
+      }
+      try {
+        if (mode === "sign-up") {
+          authCardEyebrow.textContent = "GET STARTED";
+          authCardTitle.textContent = "Create your account";
+          authCardDescription.textContent = "Set up your BriefThread workspace and keep every project decision clear.";
+          window.Clerk.mountSignUp(signInContainer, { routing: "hash", appearance: clerkAppearance });
+        } else {
+          authCardEyebrow.textContent = "YOUR WORKSPACE";
+          authCardTitle.textContent = "Welcome back";
+          authCardDescription.textContent = "Sign in to manage your projects and review client decisions.";
+          window.Clerk.mountSignIn(signInContainer, { routing: "hash", appearance: clerkAppearance });
+        }
+        mountedAuthMode = mode;
+      } catch (error) {
+        console.error("BriefThread auth form failed to mount:", error);
+        showMessage(error.message || "The account form could not be displayed. Please refresh and try again.");
+      } finally {
+        if (pendingAuthMode === mode) pendingAuthMode = null;
+      }
+    });
   }
 
   async function start() {
