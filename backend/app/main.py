@@ -185,6 +185,7 @@ def load_project(project_id: str):
         project = dict(row)
         project.pop("owner_token_hash", None)
         project.pop("share_token_hash", None)
+        project.pop("owner_id", None)
         project["analysis"] = json_load(project.pop("analysis_json"), {})
         questions = conn.execute(
             "SELECT * FROM questions WHERE project_id=? ORDER BY sort_order, id",
