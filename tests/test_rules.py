@@ -135,3 +135,87 @@ def test_unverified_missing_quote_is_not_rendered_as_source_evidence(monkeypatch
     assert missing["source_quote"] == ""
     assert missing["source_start"] is None
     assert missing["source_end"] is None
+
+
+def test_source_span_rejects_partial_words_and_finds_a_later_complete_match():
+    from backend.app.services.rules import find_source_span
+
+    source = "requests should be reviewed; request received"
+    span = find_source_span(source, "request")
+    assert span is not None
+    assert source[span[0]:span[1]] == "request"
+    assert span[0] == source.rfind("request")
+    assert find_source_span("requests", "request") is None
+
+
+def test_rule_context_quote_extends_to_complete_word_boundaries():
+    leading_word = "p" * 80
+    trailing_word = "s" * 110
+    message = leading_word + " Customers may order online " + trailing_word
+
+    branch = map_website_impacts(message, [])[0]
+
+    assert branch["source_quote"].startswith(leading_word)
+    assert branch["source_quote"].endswith(trailing_word)
+    assert message[branch["source_start"]:branch["source_end"]] == branch["source_quote"]
+
+
+def test_ai_partial_word_quote_is_not_accepted_as_confirmed(monkeypatch):
+    async def fake_complete_json(system_prompt, user_prompt):
+        return {
+            "project_title": "Bakery site",
+            "summary": "Candidate summary.",
+            "confirmed": [{
+                "text": "request",
+                "source_quote": "request",
+                "explanation": "Candidate fact.",
+                "status": "confirmed",
+            }],
+            "ambiguous": [],
+            "missing": [],
+            "conflicts": [],
+            "questions": [],
+        }
+
+    monkeypatch.setattr(analyzer, "complete_json", fake_complete_json)
+    result = asyncio.run(analyzer.analyse_message("The customer requests a bakery website."))
+
+    assert result["confirmed"] == []
+    assert any(item["text"] == "request" and item["source_quote"] == "" for item in result["missing"])
+
+
+def test_ai_questions_already_covered_by_order_branch_are_removed(monkeypatch):
+    async def fake_complete_json(system_prompt, user_prompt):
+        return {
+            "project_title": "Bakery site",
+            "summary": "Candidate summary.",
+            "confirmed": [],
+            "ambiguous": [{
+                "phrase": "order online",
+                "source_quote": "customers to order online",
+                "why_it_matters": "The ordering model changes the scope.",
+                "interpretations": [
+                    {"label": "A", "meaning": "Enquiry only"},
+                    {"label": "B", "meaning": "Manual order request"},
+                ],
+            }],
+            "missing": [],
+            "conflicts": [],
+            "questions": [
+                {"prompt": "What do you mean by order online?", "rationale": "Choose a workflow.", "options": [], "impact": "high"},
+                {"prompt": "Should customers pay online when placing orders?", "rationale": "Payment changes ordering scope.", "options": [], "impact": "high"},
+                {"prompt": "Should customers use a cart and checkout?", "rationale": "Checkout changes deliverables.", "options": [], "impact": "high"},
+                {"prompt": "Which brand colours should the website use?", "rationale": "Visual direction needs clarification.", "options": [], "impact": "low"},
+            ],
+        }
+
+    monkeypatch.setattr(analyzer, "complete_json", fake_complete_json)
+    result = asyncio.run(analyzer.analyse_message(
+        "The bakery wants customers to order online and needs a website."
+    ))
+
+    prompts = [question["prompt"] for question in result["questions"]]
+    assert prompts.count("What do you mean by “order online”?") == 1
+    assert any("brand colours" in prompt.casefold() for prompt in prompts)
+    assert not any("pay online" in prompt.casefold() for prompt in prompts)
+    assert not any("cart and checkout" in prompt.casefold() for prompt in prompts)

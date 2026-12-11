@@ -1,7 +1,12 @@
 from pydantic import ValidationError
 from ..schemas import AnalysisResult, EvidenceFinding
 from .llm import complete_json
-from .rules import map_website_impacts, question_priority
+from .rules import (
+    find_source_span,
+    is_covered_by_branch_rule_question,
+    map_website_impacts,
+    question_priority,
+)
 
 SYSTEM_PROMPT = """You are BriefThread, an evidence-first project scoping assistant for freelancers.
 Analyse the supplied client message. Return ONLY valid JSON matching this shape:
@@ -38,13 +43,12 @@ async def analyse_message(message: str) -> dict:
     # Only exact, source-grounded text is allowed into the Confirmed category.
     confirmed = []
     for item in result.confirmed:
-        quote_is_exact = bool(item.source_quote and item.source_quote in message)
-        claim_is_verbatim = bool(item.text and item.text in item.source_quote)
-        if quote_is_exact and claim_is_verbatim:
-            source_start = message.find(item.source_quote)
+        quote_span = find_source_span(message, item.source_quote)
+        claim_span = find_source_span(item.source_quote, item.text)
+        if quote_span and claim_span:
             confirmed.append(item.model_copy(update={
-                "source_start": source_start,
-                "source_end": source_start + len(item.source_quote),
+                "source_start": quote_span[0],
+                "source_end": quote_span[1],
             }))
         else:
             result.missing.append(EvidenceFinding(
@@ -58,34 +62,33 @@ async def analyse_message(message: str) -> dict:
     # Ambiguity labels and evidence must both be grounded in the original message.
     grounded_ambiguities = []
     for item in result.ambiguous:
-        quote_is_exact = bool(item.source_quote and item.source_quote in message)
-        phrase_is_grounded = bool(item.phrase and item.phrase in item.source_quote)
-        if quote_is_exact and phrase_is_grounded:
-            source_start = message.find(item.source_quote)
+        quote_span = find_source_span(message, item.source_quote)
+        phrase_span = find_source_span(item.source_quote, item.phrase)
+        if quote_span and phrase_span:
             grounded_ambiguities.append(item.model_copy(update={
-                "source_start": source_start,
-                "source_end": source_start + len(item.source_quote),
+                "source_start": quote_span[0],
+                "source_end": quote_span[1],
             }))
     result.ambiguous = grounded_ambiguities
 
     # Conflicts remain candidates unless the cited wording is present in the original.
     grounded_conflicts = []
     for item in result.conflicts:
-        if item.source_quote and item.source_quote in message:
-            source_start = message.find(item.source_quote)
+        quote_span = find_source_span(message, item.source_quote)
+        if quote_span:
             grounded_conflicts.append(item.model_copy(update={
-                "source_start": source_start,
-                "source_end": source_start + len(item.source_quote),
+                "source_start": quote_span[0],
+                "source_end": quote_span[1],
             }))
     result.conflicts = grounded_conflicts
 
     grounded_missing = []
     for item in result.missing:
-        if item.source_quote and item.source_quote in message:
-            source_start = message.find(item.source_quote)
+        quote_span = find_source_span(message, item.source_quote)
+        if quote_span:
             grounded_missing.append(item.model_copy(update={
-                "source_start": source_start,
-                "source_end": source_start + len(item.source_quote),
+                "source_start": quote_span[0],
+                "source_end": quote_span[1],
             }))
         else:
             # A non-existent quote must never be displayed as evidence.
@@ -125,6 +128,26 @@ async def analyse_message(message: str) -> dict:
                 "options": options,
                 "impact": "high",
             })
+
+    # Deterministic branches own their scope questions. Keep the canonical root
+    # decision and unrelated questions, but do not ask the client to resolve the
+    # same ordering/payment/fulfilment decision twice through separate AI prompts.
+    root_prompts = {
+        f"What do you mean by “{ambiguity['phrase']}”?".casefold()
+        for ambiguity in mapped
+    }
+    filtered_questions = []
+    seen_prompts = set()
+    for question in data["questions"]:
+        prompt_key = " ".join(question["prompt"].casefold().split())
+        is_root_decision = prompt_key in root_prompts
+        if not is_root_decision and is_covered_by_branch_rule_question(question, mapped):
+            continue
+        if prompt_key in seen_prompts:
+            continue
+        seen_prompts.add(prompt_key)
+        filtered_questions.append(question)
+    data["questions"] = filtered_questions
 
     # Question priority comes from the editable website rule library, not an LLM score.
     for question in data["questions"]:

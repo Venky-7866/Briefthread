@@ -6,10 +6,45 @@ their deliverable impacts, and the follow-up questions activated after approval.
 
 import re
 
+
+def _is_word_character(value: str) -> bool:
+    return value.isalnum() or value == "_"
+
+
+def find_source_span(source: str, candidate: str) -> tuple[int, int] | None:
+    """Find an exact source substring without accepting a partial word at either edge."""
+    if not source or not candidate:
+        return None
+
+    search_from = 0
+    while True:
+        start = source.find(candidate, search_from)
+        if start < 0:
+            return None
+        end = start + len(candidate)
+        splits_left_word = (
+            start > 0
+            and _is_word_character(source[start - 1])
+            and _is_word_character(candidate[0])
+        )
+        splits_right_word = (
+            end < len(source)
+            and _is_word_character(candidate[-1])
+            and _is_word_character(source[end])
+        )
+        if not splits_left_word and not splits_right_word:
+            return start, end
+        search_from = start + 1
+
 WEBSITE_DECISION_RULES = [
     {
         "keywords": ["order online", "online order", "place an order", "ordering"],
         "phrase": "order online",
+        "question_overlap_terms": [
+            "order online", "online order", "ordering", "order request", "orders", "checkout",
+            "shopping cart", "cart", "payment", "pay", "enquiry", "pickup", "delivery",
+            "availability", "inventory", "stock", "fulfilment", "fulfillment", "manual confirmation",
+        ],
         "options": [
             {
                 "label": "A — Enquiry only",
@@ -70,6 +105,10 @@ WEBSITE_DECISION_RULES = [
     {
         "keywords": ["login", "sign in", "user account", "register", "account"],
         "phrase": "user accounts",
+        "question_overlap_terms": [
+            "login", "sign in", "user account", "accounts", "register", "registration",
+            "password reset", "dashboard", "authentication", "permissions",
+        ],
         "options": [
             {"label": "A — No accounts", "meaning": "Visitors use the site without registering.", "deliverables": ["Public pages"], "dependencies": [], "effort": "low"},
             {"label": "B — Basic accounts", "meaning": "Users can register and sign in.", "deliverables": ["Registration", "Login", "Password reset"], "dependencies": ["Authentication method", "User data fields"], "effort": "medium"},
@@ -79,6 +118,10 @@ WEBSITE_DECISION_RULES = [
     {
         "keywords": ["booking", "book online", "appointment", "schedule"],
         "phrase": "online booking",
+        "question_overlap_terms": [
+            "booking", "book online", "appointment", "schedule", "availability", "time slot",
+            "payment", "cancellation", "refund", "calendar",
+        ],
         "options": [
             {"label": "A — Booking enquiry", "meaning": "A form sends a booking request for manual follow-up.", "deliverables": ["Booking enquiry form", "Email notification"], "dependencies": ["Required booking details", "Manual confirmation process"], "effort": "low"},
             {"label": "B — Availability-based booking", "meaning": "Users select from available time slots.", "deliverables": ["Availability calendar", "Slot selection", "Booking confirmation"], "dependencies": ["Working hours", "Capacity rules", "Calendar source"], "effort": "medium"},
@@ -99,6 +142,33 @@ MEDIUM_PRIORITY_TERMS = (
     "content", "customer", "field", "page", "responsible", "recipient",
 )
 
+
+def is_covered_by_branch_rule_question(question: dict, ambiguities: list[dict]) -> bool:
+    """Return true when a candidate question is already owned by a deterministic branch."""
+    question_text = " ".join(
+        [str(question.get("prompt", "")), str(question.get("rationale", ""))]
+        + [str(value) for value in question.get("options", [])]
+    ).casefold()
+
+    for ambiguity in ambiguities:
+        if ambiguity.get("mapping_source") != "deterministic_website_rule":
+            continue
+        phrase = str(ambiguity.get("phrase", "")).casefold()
+        for rule in WEBSITE_DECISION_RULES:
+            aliases = [rule["phrase"], *rule["keywords"]]
+            if not any(
+                phrase == alias.casefold()
+                or phrase in alias.casefold()
+                or alias.casefold() in phrase
+                for alias in aliases
+            ):
+                continue
+            for term in rule.get("question_overlap_terms", []):
+                if re.search(rf"(?<!\w){re.escape(term.casefold())}(?!\w)", question_text):
+                    return True
+    return False
+
+
 def question_priority(question: dict) -> str:
     """Rank questions using explicit website scope/dependency rules, not LLM confidence."""
     text = " ".join(str(question.get(key, "")) for key in ("prompt", "rationale", "impact")).casefold()
@@ -113,7 +183,8 @@ def map_website_impacts(message: str, ai_ambiguities: list[dict]) -> list[dict]:
     for rule in WEBSITE_DECISION_RULES:
         matches = []
         for keyword in rule["keywords"]:
-            match = re.search(re.escape(keyword), message, flags=re.IGNORECASE)
+            pattern = r"(?<!\w)" + re.escape(keyword) + r"(?!\w)"
+            match = re.search(pattern, message, flags=re.IGNORECASE)
             if match:
                 matches.append((match.start(), match.end(), keyword))
         if not matches:
@@ -123,6 +194,20 @@ def map_website_impacts(message: str, ai_ambiguities: list[dict]) -> list[dict]:
         exact_phrase = message[start:end]
         context_start = max(0, start - 70)
         context_end = min(len(message), end + 90)
+        # A context window may land inside a long word. Extend it rather than
+        # displaying a misleading truncated fragment as source evidence.
+        while (
+            context_start > 0
+            and _is_word_character(message[context_start - 1])
+            and _is_word_character(message[context_start])
+        ):
+            context_start -= 1
+        while (
+            context_end < len(message)
+            and _is_word_character(message[context_end - 1])
+            and _is_word_character(message[context_end])
+        ):
+            context_end += 1
         raw_quote = message[context_start:context_end]
         leading_space = len(raw_quote) - len(raw_quote.lstrip())
         source_quote = raw_quote.strip()
