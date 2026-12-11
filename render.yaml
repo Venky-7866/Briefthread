@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: briefthread
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_MODEL
+        value: openai/gpt-4o-mini
+      - key: OPENROUTER_SITE_URL
+        value: https://briefthread.onrender.com
+      - key: OPENROUTER_APP_NAME
+        value: BriefThread
+      - key: APP_BASE_URL
+        value: https://briefthread.onrender.com
+      - key: DATABASE_PATH
+        value: /var/data/briefthread.db
+    disk:
+      name: briefthread-data
+      mountPath: /var/data
+      sizeGB: 1
