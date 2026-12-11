@@ -120,3 +120,41 @@ def test_brief_includes_acceptance_criteria_from_the_approved_branch_only():
     criteria = brief.split("## Acceptance criteria", 1)[1].split("## Open questions", 1)[0]
     assert "The bakery can manually confirm or decline requests." in criteria
     assert "Failed payments" not in criteria
+
+
+def test_edited_branch_question_keeps_its_selected_scope_link():
+    project = {
+        "title": "Bakery site",
+        "original_message": "Customers should order online.",
+        "analysis": {
+            "summary": "Candidate summary.",
+            "confirmed": [],
+            "ambiguous": [{
+                "phrase": "order online",
+                "source_quote": "Customers should order online.",
+                "why_it_matters": "The order flow changes the scope.",
+                "interpretations": [{
+                    "label": "B — Manual order request",
+                    "meaning": "Manual order confirmation.",
+                    "deliverables": ["Order request form"],
+                    "dependencies": ["Bakery confirmation owner"],
+                    "acceptance_criteria": ["The bakery can confirm each request."],
+                }],
+            }],
+        },
+    }
+    questions = [{
+        "id": "q1",
+        "prompt": "Which order workflow should the bakery use?",
+        "branch_phrase": "order online",
+        "active": 1,
+        "impact": "high",
+    }]
+    decisions = [{
+        "question_id": "q1",
+        "approved_answer": "B — Manual order request: Manual confirmation.",
+    }]
+    brief = compile_brief(project, questions, decisions)
+    assert "Approved interpretation for “order online”" in brief
+    assert "Order request form" in brief
+    assert "The bakery can confirm each request." in brief

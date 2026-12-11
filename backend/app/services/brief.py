@@ -12,7 +12,9 @@ def _selected_interpretations(
         for ambiguity in analysis.get("ambiguous", []):
             phrase = ambiguity.get("phrase", "")
             expected = f"What do you mean by “{phrase}”?".casefold()
-            if prompt != expected:
+            # Keep branch linkage stable when a freelancer edits the displayed prompt.
+            branch_link_matches = question.get("branch_phrase", "").casefold() == phrase.casefold()
+            if not branch_link_matches and prompt != expected:
                 continue
             match = next(
                 (

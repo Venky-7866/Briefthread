@@ -3,6 +3,7 @@ import hmac
 import json
 import secrets
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, Response
@@ -21,16 +22,18 @@ from .services.brief import compile_brief
 from .services.openrouter import AIProviderError
 from .services.rules import get_branch_selection
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+
 app = FastAPI(
     title="BriefThread API",
     version="0.2.0",
     description="Evidence-first project scoping for freelancers",
+    lifespan=lifespan,
 )
-
-
-@app.on_event("startup")
-def startup():
-    init_db()
 
 
 @app.get("/api/health")
