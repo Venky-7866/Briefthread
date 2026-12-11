@@ -1,19 +1,34 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><title>Clarify project decisions — BriefThread</title><link rel="stylesheet" href="/static/styles.css"></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8faff">
+  <meta name="description" content="Review and respond to the open questions for your project.">
+  <title>Clarify project decisions — BriefThread</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
 <body>
-<header class="topbar"><a class="brand" href="/"><span class="brand-mark">B</span><span>BriefThread</span></a><span class="top-note">Client clarification</span></header>
-<main class="shell client-shell">
-  <div class="eyebrow"><span class="pulse"></span> YOUR INPUT HELPS FINALISE THE SCOPE</div>
-  <h1>Let's make the scope<br><em>clear together.</em></h1>
-  <p class="hero-copy">Answer what you can. Add context where it helps, or leave a question unanswered. Your responses go to the freelancer for review before they become approved project decisions.</p>
-  <section class="panel client-intro">
-    <div class="client-project-label">PROJECT</div><h2 id="clientProjectTitle">Loading project…</h2><p id="clientSummary" class="quiet"></p>
-    <div class="client-review-note"><span class="client-review-icon">✓</span><span id="clientAnalysisNote">Your answers are suggestions until the freelancer reviews them.</span></div>
-    <label for="clientName">Your name <span class="optional">optional</span></label><input id="clientName" class="text-input" placeholder="Enter your name" maxlength="80" autocomplete="name">
-  </section>
-  <div class="client-question-heading"><div><span class="eyebrow">NEXT STEP</span><h2>Questions to clarify</h2></div><span id="clientQuestionCount" class="client-count">Loading…</span></div>
-  <div id="clientQuestions" class="question-list"></div><p id="clientError" class="error hidden" role="alert"></p>
-  <div id="clientSuccess" class="success hidden" role="status">Your answers have been sent. The freelancer will review them before they become approved decisions.</div>
-  <footer><span>BriefThread</span><span>Your answers are not auto-approved.</span></footer>
-</main><script src="/static/client.js"></script></body></html>
+  <header class="topbar"><div class="topbar-inner shell">
+    <a class="brand" href="/" aria-label="BriefThread home"><span class="brand-mark" aria-hidden="true">BT</span><span class="brand-wordmark"><strong>BriefThread</strong><small>PROJECT SCOPING</small></span></a>
+    <span class="top-note">Client clarification</span>
+  </div></header>
+  <main class="shell client-shell">
+    <div class="eyebrow"><span class="pulse" aria-hidden="true"></span> YOUR INPUT HELPS FINALISE THE SCOPE</div>
+    <h1>Let's make the scope<br><em>clear together.</em></h1>
+    <p class="hero-copy">Answer what you can. Add context where it helps, or leave a question unanswered. Your responses go to the freelancer for review before they become approved project decisions.</p>
+    <section class="panel client-intro" aria-labelledby="clientProjectTitle">
+      <div class="client-project-label">PROJECT</div><h2 id="clientProjectTitle">Loading project…</h2><p id="clientSummary" class="quiet"></p>
+      <div class="client-review-note"><span class="client-review-icon" aria-hidden="true">✓</span><span id="clientAnalysisNote">Your answers are suggestions until the freelancer reviews them.</span></div>
+      <label for="clientName">Your name <span class="optional">optional</span></label>
+      <input id="clientName" class="text-input" placeholder="Enter your name" maxlength="80" autocomplete="name">
+    </section>
+    <div class="client-question-heading"><div><span class="eyebrow">NEXT STEP</span><h2>Questions to clarify</h2></div><span id="clientQuestionCount" class="client-count">Loading…</span></div>
+    <div id="clientQuestions" class="question-list" aria-live="polite"></div>
+    <p id="clientError" class="error hidden" role="alert"></p>
+    <div id="clientSuccess" class="success hidden" role="status">Your answers have been sent. The freelancer will review them before they become approved decisions.</div>
+    <footer><span>BriefThread</span><span>Your answers are not auto-approved.</span></footer>
+  </main>
+  <script defer src="/static/client.js"></script>
+</body>
+</html>
