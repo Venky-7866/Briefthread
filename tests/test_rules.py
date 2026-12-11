@@ -51,6 +51,7 @@ def test_unrecognised_free_text_does_not_activate_a_prebuilt_branch():
 
 def test_question_priority_is_deterministic():
     assert question_priority({"prompt": "Which payment provider is required?"}) == "high"
+    assert question_priority({"prompt": "What calendar date should the website be ready for?"}) == "high"
     assert question_priority({"prompt": "Which product details should be shown?"}) == "medium"
     assert question_priority({"prompt": "Do you have a visual reference?"}) == "low"
 
