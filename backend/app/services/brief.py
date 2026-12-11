@@ -144,6 +144,11 @@ def compile_brief(
             "- No alternative interpretation has been explicitly excluded; confirm exclusions with the client."
         )
 
+    selected_criteria = [
+        criterion
+        for item in selected.values()
+        for criterion in item["option"].get("acceptance_criteria", [])
+    ]
     lines.extend([
         "",
         "## Responsibilities",
@@ -155,7 +160,10 @@ def compile_brief(
         "- Descriptive wording such as “quickly” is not a calendar deadline.",
         "",
         "## Acceptance criteria",
-        "- Completion and review criteria for each deliverable: To be confirmed with the client before work is treated as agreed scope.",
+        *([f"- [ ] {criterion}" for criterion in selected_criteria] or [
+            "- Branch-specific acceptance criteria remain to be confirmed after an interpretation is approved."
+        ]),
+        "- Any additional completion, review and sign-off criteria must be confirmed with the client.",
         "",
         "## Open questions / awaiting confirmation",
     ])
