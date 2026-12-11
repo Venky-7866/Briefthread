@@ -4,7 +4,7 @@ const esc = (value = "") => String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;
 const api = async (url, options={}) => {
   const ownerToken = activeProject?.id ? localStorage.getItem("briefthread_owner_"+activeProject.id) : null;
   const authHeaders = ownerToken ? {"X-Owner-Token":ownerToken} : {};
-  const response = await fetch(url, {headers:{"Content-Type":"application/json",...authHeaders,...(options.headers||{})},...options});
+  const response = await fetch(url, {...options,headers:{"Content-Type":"application/json",...authHeaders,...(options.headers||{})}});
   const data = await response.json().catch(()=>({detail:"Unexpected server response."}));
   if (!response.ok) throw new Error(data.detail || "Something went wrong.");
   return data;
@@ -82,7 +82,9 @@ async function reviewAnswer(answerId,action){
   const edited=$("questionList").querySelector('[data-answer="'+answerId+'"].edit-answer');
   try{
     const updated=await api('/api/projects/'+activeProject.id+'/answers/'+answerId+'/review',{method:"POST",body:JSON.stringify({approved:action==="approve",edited_answer:edited?edited.value:null})});
-    activeProject=updated;renderQuestions(updated.questions);renderReceipts(updated);loadBrief();
+    const shareUrl=activeProject.share_url;
+    activeProject={...updated,share_url:shareUrl};
+    renderQuestions(updated.questions);renderReceipts(activeProject);loadBrief();
   }catch(e){alert(e.message);}
 }
 async function loadBrief(){
@@ -93,10 +95,24 @@ async function loadBrief(){
 $("refreshBrief").addEventListener("click",loadBrief);
 $("briefBtn").addEventListener("click",()=>$("briefSection").scrollIntoView({behavior:"smooth"}));
 $("shareBtn").addEventListener("click",async()=>{
+  if(!activeProject?.share_url){showError("Create a project before copying its client link.");return;}
+  try{await navigator.clipboard.writeText(activeProject.share_url);$("shareBtn").textContent="Link copied ✓";}
+  catch{$("shareBtn").textContent=activeProject.share_url;}
+});
+$("rotateShareBtn").addEventListener("click",async()=>{
   if(!activeProject)return;
-  const url=location.origin+"/share/"+activeProject.id;
-  try{await navigator.clipboard.writeText(url);$("shareBtn").textContent="Link copied ✓";}
-  catch{$("shareBtn").textContent=url;}
+  const button=$("rotateShareBtn");
+  button.disabled=true;
+  button.textContent="Replacing…";
+  try{
+    const result=await api("/api/projects/"+activeProject.id+"/share-link/rotate",{method:"POST"});
+    activeProject.share_url=result.share_url;
+    await navigator.clipboard.writeText(result.share_url);
+    button.textContent="New link copied ✓";
+  }catch(error){
+    showError(error.message);
+    button.textContent="Replace client link";
+  }finally{button.disabled=false;}
 });
 $("copyBrief").addEventListener("click",async()=>{
   try{await navigator.clipboard.writeText($("briefOutput").value);$("copyBrief").textContent="Copied ✓";}
