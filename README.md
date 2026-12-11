@@ -18,7 +18,7 @@ An evidence-first project-scoping workspace for freelancers, initially focused o
 
 - Frontend: HTML, CSS and vanilla JavaScript
 - Backend: Python and FastAPI
-- AI: OpenRouter Chat Completions API (server-side only)
+- LLM integration: provider-neutral JSON completion interface; OpenRouter is the configured adapter (server-side only)
 - Validation: Pydantic and exact source-quote checks
 - Decision logic: deterministic Python website-project rules and JSON data
 - Storage: SQLite, as selected in the Round 1 architecture
