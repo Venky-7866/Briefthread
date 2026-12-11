@@ -60,11 +60,13 @@ def connect():
 
     if TURSO_DATABASE_URL:
         import libsql
+        # Do not issue SQLite connection PRAGMAs over Turso's remote Hrana
+        # protocol. In particular, PRAGMA foreign_keys is connection-local and
+        # may be rejected by remote gateways as a write operation.
         raw = libsql.connect(
             database=TURSO_DATABASE_URL,
             auth_token=TURSO_AUTH_TOKEN,
         )
-        raw.execute("PRAGMA foreign_keys = ON")
         return DatabaseConnection(raw)
 
     # Local SQLite remains available for development and automated tests.
