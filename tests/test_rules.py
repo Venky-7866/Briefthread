@@ -20,6 +20,10 @@ def test_order_online_maps_three_distinct_scopes():
     ]
     assert options[0]["effort"] == "low"
     assert options[2]["effort"] == "high"
+    assert options[0]["acceptance_criteria"]
+    assert options[1]["acceptance_criteria"]
+    assert options[2]["acceptance_criteria"]
+    assert options[0]["acceptance_criteria"] != options[2]["acceptance_criteria"]
 
 
 def test_deterministic_mapping_preserves_exact_source_case():
@@ -97,3 +101,11 @@ def test_ai_confirmed_text_must_match_source_case_exactly(monkeypatch):
     result = asyncio.run(analyzer.analyse_message("Bakery website with a contact page."))
     assert result["confirmed"] == []
     assert any(item["text"] == "bakery" for item in result["missing"])
+
+
+def test_rule_mapping_returns_an_exact_original_source_span():
+    message = "Please build a bakery. Customers should ORDER ONLINE today."
+    result = map_website_impacts(message, [])
+    branch = result[0]
+    assert message[branch["source_start"]:branch["source_end"]] == branch["source_quote"]
+    assert message[branch["source_start"]:branch["source_end"]].find(branch["phrase"]) >= 0
