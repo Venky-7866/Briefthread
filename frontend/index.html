@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>BriefThread — Turn vague requests into clear scope</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">B</span><span>BriefThread</span></a>
+    <span class="top-note">Evidence-first project scoping</span>
+  </header>
+  <main class="shell">
+    <section class="hero">
+      <div class="eyebrow"><span class="pulse"></span> FREELANCER WORKSPACE</div>
+      <h1>Turn vague requests into<br><em>clear decisions.</em></h1>
+      <p class="hero-copy">Paste a client message. Find what is confirmed, what is unclear, and what each interpretation means for your scope.</p>
+    </section>
+
+    <section class="intake panel">
+      <div class="section-heading"><div><span class="step">01</span><h2>Start with the original request</h2></div><span class="quiet">Your text is preserved as submitted</span></div>
+      <label for="projectTitle">Project name <span class="optional">optional</span></label>
+      <input id="projectTitle" class="text-input" maxlength="120" placeholder="e.g. Bakery website">
+      <label for="clientMessage">Client message</label>
+      <textarea id="clientMessage" rows="7" maxlength="12000" placeholder="Paste the client's message here…&#10;&#10;Example: I need a modern bakery website quickly. Show our cakes and let customers order online."></textarea>
+      <div class="form-footer"><span id="charCount" class="quiet">0 / 12,000</span><button id="analyseBtn" class="primary-btn">Analyse request <span>↗</span></button></div>
+      <p id="errorBox" class="error hidden" role="alert"></p>
+    </section>
+
+    <section id="workspace" class="hidden">
+      <div class="workspace-head"><div><div class="eyebrow">PROJECT WORKSPACE</div><h2 id="projectHeading">Your project</h2></div><div class="head-actions"><button id="shareBtn" class="secondary-btn">Copy client link</button><button id="briefBtn" class="secondary-btn">View brief ↓</button></div></div>
+      <div id="summaryCard" class="summary-card"></div>
+      <div class="section-title"><span class="step">02</span><div><h2>What we found</h2><p>Every confirmed item must be traceable to the original message.</p></div></div>
+      <div class="finding-grid">
+        <article class="finding-card"><div class="card-top"><span class="dot green"></span><h3>Confirmed</h3><span id="confirmedCount" class="count">0</span></div><div id="confirmedList"></div></article>
+        <article class="finding-card"><div class="card-top"><span class="dot amber"></span><h3>Ambiguous</h3><span id="ambiguousCount" class="count">0</span></div><div id="ambiguousList"></div></article>
+        <article class="finding-card"><div class="card-top"><span class="dot gray"></span><h3>Not specified</h3><span id="missingCount" class="count">0</span></div><div id="missingList"></div></article>
+        <article class="finding-card"><div class="card-top"><span class="dot red"></span><h3>Conflicts</h3><span id="conflictCount" class="count">0</span></div><div id="conflictList"></div></article>
+      </div>
+      <div class="section-title"><span class="step">03</span><div><h2>Interpretation → impact</h2><p>Compare possible meanings before committing to deliverables.</p></div></div>
+      <div id="interpretationList" class="interpretation-list"></div>
+      <div class="section-title"><span class="step">04</span><div><h2>Questions for the client</h2><p>Share these questions. Answers stay pending until you approve them.</p></div></div>
+      <div id="questionList" class="question-list"></div>
+      <section class="brief-panel panel" id="briefSection"><div class="section-heading"><div><span class="step">05</span><h2>Editable project brief</h2></div><button id="refreshBrief" class="secondary-btn">Refresh brief</button></div><p class="quiet">Only freelancer-approved client decisions are included as approved decisions.</p><textarea id="briefOutput" rows="18" spellcheck="false"></textarea><div class="form-footer"><span class="quiet" id="briefStatus">Draft — review before sharing</span><button id="copyBrief" class="primary-btn">Copy brief</button></div></section>
+    </section>
+    <footer><span>BriefThread</span><span>AI proposes. Evidence grounds. You approve.</span></footer>
+  </main>
+  <script src="/static/app.js"></script>
+</body></html>
