@@ -36,8 +36,9 @@ def _is_redundant_relative_deadline_question(question: dict, message: str) -> bo
         "what do you mean by" in prompt
         or "what does" in prompt and "mean" in prompt
     )
+    interpreted_phrase = prompt.split("what do you mean by", 1)[-1] if "what do you mean by" in prompt else prompt
     refers_to_relative_timing = any(
-        term in prompt
+        term in interpreted_phrase
         for term in ("before", "by ", "until", "launch", "promotion", "event", "asap", "soon", "quickly")
     )
     return asks_to_interpret and refers_to_relative_timing
