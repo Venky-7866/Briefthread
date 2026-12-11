@@ -36,6 +36,7 @@ function renderProject(p){
   renderFindings("conflictList",a.conflicts,"No conflicts identified.");
   $("interpretationList").innerHTML=a.ambiguous.length?a.ambiguous.map(item=>'<article class="interpretation-card"><span class="phrase">SOURCE PHRASE: '+esc(item.phrase)+'</span><p class="source">“'+esc(item.source_quote)+'”</p><p class="quiet">'+esc(item.why_it_matters)+'</p><div class="option-grid">'+(item.interpretations||[]).map(opt=>'<div class="option"><strong>'+esc(opt.label)+'</strong><p>'+esc(opt.meaning)+'</p><div class="tags">'+(opt.deliverables||[]).map(x=>'<span class="tag">'+esc(x)+'</span>').join("")+'</div><p><b>Dependencies:</b> '+esc((opt.dependencies||[]).join(", ")||"None specified")+'</p><span class="impact">Effort: '+esc(opt.effort||"medium")+'</span></div>').join("")+'</div></article>').join(""):empty("No alternative interpretations were generated.");
   renderQuestions(p.questions);
+  renderReceipts(p);
   loadBrief();
   $("workspace").scrollIntoView({behavior:"smooth",block:"start"});
 }
@@ -46,11 +47,35 @@ function renderQuestions(questions){
   }).join(""):empty("No clarification questions were generated.");
   $("questionList").querySelectorAll("[data-review]").forEach(btn=>btn.addEventListener("click",()=>reviewAnswer(btn.dataset.answer,btn.dataset.review)));
 }
+function renderReceipts(project){
+  const decisions=project.decisions||[];
+  const open=(project.questions||[]).filter(q=>!(decisions||[]).some(d=>d.question_id===q.id));
+  if(!decisions.length){
+    $("receiptList").innerHTML=empty("No approved decisions yet. Client responses appear here only after freelancer approval.");
+    return;
+  }
+  $("receiptList").innerHTML=decisions.map(decision=>{
+    const question=(project.questions||[]).find(q=>q.id===decision.question_id);
+    if(!question)return "";
+    const ambiguity=(project.analysis.ambiguous||[]).find(item=>question.prompt.toLowerCase().includes(item.phrase.toLowerCase()));
+    const quote=ambiguity?.source_quote||"See the preserved original client request below.";
+    let impact="The approved answer has not been automatically mapped to a specific interpretation. Confirm affected deliverables before estimating.";
+    if(ambiguity){
+      const matched=(ambiguity.interpretations||[]).find(option=>
+        decision.approved_answer.toLowerCase().includes(option.label.toLowerCase())||
+        decision.approved_answer.toLowerCase().includes(option.meaning.toLowerCase())
+      );
+      if(matched) impact="Deliverables: "+(matched.deliverables||[]).join(", ")+"\nDependencies: "+(matched.dependencies||[]).join(", ")+"\nEffort: "+matched.effort;
+      else impact="Possible scope branches: "+(ambiguity.interpretations||[]).map(option=>option.label+" — "+(option.deliverables||[]).join(", ")).join(" | ")+"\nThe approved free-text answer still needs mapping to one branch.";
+    }
+    return '<article class="receipt-card"><div class="receipt-head"><h3>'+esc(question.prompt)+'</h3><span class="receipt-version">Receipt v1</span></div><div class="receipt-grid"><div class="receipt-field"><small>Original wording</small><p>'+esc(quote)+'</p></div><div class="receipt-field"><small>Client choice approved</small><p>'+esc(decision.approved_answer)+'</p></div><div class="receipt-field receipt-full"><small>Affected deliverables and dependencies</small><p>'+esc(impact)+'</p></div><div class="receipt-field receipt-full"><small>Unresolved questions</small><p>'+esc(open.map(q=>q.prompt).join("\\n")||"No unresolved questions.")+'</p></div></div><div class="receipt-head" style="margin-top:12px"><span class="receipt-status">✓ APPROVED BY FREELANCER</span><span class="quiet">'+esc(decision.approved_at||"")+'</span></div></article>';
+  }).join("");
+}
 async function reviewAnswer(answerId,action){
   const edited=$("questionList").querySelector('[data-answer="'+answerId+'"].edit-answer');
   try{
     const updated=await api('/api/projects/'+activeProject.id+'/answers/'+answerId+'/review',{method:"POST",body:JSON.stringify({approved:action==="approve",edited_answer:edited?edited.value:null})});
-    activeProject=updated;renderQuestions(updated.questions);loadBrief();
+    activeProject=updated;renderQuestions(updated.questions);renderReceipts(updated);loadBrief();
   }catch(e){alert(e.message);}
 }
 async function loadBrief(){
