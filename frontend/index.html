@@ -6,42 +6,23 @@
   <meta name="theme-color" content="#f8faff">
   <meta name="description" content="An evidence-first workspace for turning client requests into clear, reviewable project scope.">
   <title>BriefThread — Clear scope before work begins</title>
-  <link rel="stylesheet" href="/static/styles.css?v=ui-20261211-10">
+  <link rel="stylesheet" href="/static/styles.css?v=ui-20261211-11">
 </head>
 <body>
   <header class="topbar"><div class="topbar-inner shell">
     <a class="brand" href="/" aria-label="BriefThread home"><span class="brand-mark" aria-hidden="true">BT</span><span class="brand-wordmark"><strong>BriefThread</strong><small>PROJECT SCOPING</small></span></a>
     <div class="top-note"><span class="status-dot" aria-hidden="true"></span>Evidence-first project scoping</div>
-    <div id="clerkUserButton" aria-label="Account menu"></div>
+    
   </div></header>
 
   <main class="shell">
-    <section id="authGate" class="auth-layout" aria-labelledby="authTitle">
-      <div class="auth-copy">
-        <div class="eyebrow"><span class="pulse" aria-hidden="true"></span> A CLEARER START TO EVERY PROJECT</div>
-        <h1 id="authTitle">Make scope clear.<br><em>Before work begins.</em></h1>
-        <p>Turn a client's original message into a structured, evidence-backed plan. Understand what is certain, compare possible meanings, and keep every important decision in human hands.</p>
-        <ul class="auth-benefits">
-          <li class="auth-benefit"><span class="auth-benefit-icon" aria-hidden="true">01</span><span><strong>Stay close to the source</strong>Every finding is checked against the words the client actually used.</span></li>
-          <li class="auth-benefit"><span class="auth-benefit-icon" aria-hidden="true">02</span><span><strong>Make ambiguity visible</strong>Compare what an unclear request could mean before estimating the work.</span></li>
-          <li class="auth-benefit"><span class="auth-benefit-icon" aria-hidden="true">03</span><span><strong>Keep approval with you</strong>Client replies stay pending until you review and approve them.</span></li>
-        </ul>
-      </div>
-      <section class="auth-card panel" aria-label="Account access">
-        <div class="auth-card-heading"><div id="authCardEyebrow" class="eyebrow">YOUR WORKSPACE</div><h2 id="authCardTitle">Welcome back</h2><p id="authCardDescription">Sign in to manage your projects and review client decisions.</p></div>
-        <div id="clerkSignIn"></div>
-        <p id="authSwitch" class="auth-switch"><span id="authSwitchPrompt">New to BriefThread?</span> <a id="authSwitchLink" href="#/sign-up">Create an account</a></p>
-        <p id="authError" class="error auth-error" role="alert"></p>
-      </section>
-    </section>
-
-    <section class="hero hidden" data-auth-required aria-labelledby="workspaceIntro">
+    <section class="hero" aria-labelledby="workspaceIntro">
       <div class="eyebrow"><span class="pulse" aria-hidden="true"></span> FREELANCER WORKSPACE</div>
       <h1 id="workspaceIntro">Turn vague requests into<br><em>clear decisions.</em></h1>
       <p class="hero-copy">Start with the client's original message. Find what is confirmed, what is unclear, and how each possible interpretation changes the work.</p>
     </section>
 
-    <section class="intake panel hidden" data-auth-required aria-labelledby="intakeTitle">
+    <section class="intake panel" aria-labelledby="intakeTitle">
       <div class="section-heading"><div><span class="step">01</span><h2 id="intakeTitle">Start with the original request</h2></div><span class="quiet">Your message is preserved as submitted</span></div>
       <label for="projectTitle">Project name <span class="optional">optional</span></label>
       <input id="projectTitle" class="text-input" maxlength="120" autocomplete="off" placeholder="e.g. Bakery website">
@@ -89,7 +70,6 @@
     </section>
     <footer><span>BriefThread</span><span>AI proposes. Evidence grounds. You approve.</span></footer>
   </main>
-  <script defer src="/static/auth.js?v=ui-20261211-10"></script>
-  <script defer src="/static/app.js?v=ui-20261211-10"></script>
+  <script defer src="/static/app.js?v=ui-20261211-11"></script>
 </body>
 </html>
