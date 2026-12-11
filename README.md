@@ -40,7 +40,7 @@ This is a local prototype, not a published Chrome Web Store extension.
 
 ## Scope revision trace
 
-Each decision receipt preserves the client response, the freelancer-approved choice, timestamps and prior decision versions. When a deterministic interpretation is changed, the receipt now compares the previous approved option with the current one and lists added or removed deliverables, dependencies and acceptance criteria, plus any effort-level change. Custom or unmapped answers are explicitly marked for manual comparison instead of being guessed.
+A chronological client message timeline preserves each submitted answer and timestamp across clarification questions. Each decision receipt preserves the client response, the freelancer-approved choice, timestamps and prior decision versions. When a deterministic interpretation is changed, the receipt now compares the previous approved option with the current one and lists added or removed deliverables, dependencies and acceptance criteria, plus any effort-level change. Custom or unmapped answers are explicitly marked for manual comparison instead of being guessed.
 
 ## Third-party components and data disclosure
 
