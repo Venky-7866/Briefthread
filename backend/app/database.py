@@ -64,6 +64,7 @@ def connect():
             database=TURSO_DATABASE_URL,
             auth_token=TURSO_AUTH_TOKEN,
         )
+        raw.execute("PRAGMA foreign_keys = ON")
         return DatabaseConnection(raw)
 
     # Local SQLite remains available for development and automated tests.
