@@ -44,7 +44,7 @@ SQLite matches the architecture in the Round 1 proposal. Before using a hosting 
 ## Privacy and competition integrity
 
 - Keep the OpenRouter key out of frontend files, screenshots, commits and public demo content.
-- The intake page explains that pasted messages are sent to OpenRouter for analysis. Use synthetic/sample client messages in judging.
+- When OpenRouter is configured, pasted client messages are sent to the selected model provider for analysis. This third-party data flow is disclosed in `README.md` and `TESTING.md`; the intake UI does not currently display the former long-form privacy paragraph. Use synthetic/sample client messages in judging.
 - AI findings remain proposals; exact evidence is checked before a statement can be labelled confirmed.
 - Freelancer-only project reads, answer review and brief access require the one-time owner token. Client links are random bearer links; the freelancer can replace a link to invalidate the previous one.
 - If the model provider is unavailable, the app switches to a clearly labelled manual fallback. It does not invent AI-confirmed requirements.
