@@ -1,32 +1,80 @@
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-const projectId=location.pathname.split("/").filter(Boolean).pop();
+const shareToken=location.pathname.split("/").filter(Boolean).pop();
+
 async function request(url,options={}){
  const r=await fetch(url,{headers:{"Content-Type":"application/json"},...options});
  const data=await r.json().catch(()=>({detail:"Unexpected response"}));
- if(!r.ok)throw new Error(data.detail||"Request failed");return data;
+ if(!r.ok)throw new Error(data.detail||"Request failed");
+ return data;
 }
+
 async function init(){
  try{
-  const data=await request("/api/share/"+encodeURIComponent(projectId));
+  const data=await request("/api/share/"+encodeURIComponent(shareToken));
   $("clientProjectTitle").textContent=data.project_title;
   $("clientSummary").textContent=data.summary;
-  $("clientQuestions").innerHTML=data.questions.length?data.questions.map(q=>'<article class="question-card client-question"><div class="impact">'+esc(q.impact)+' IMPACT</div><h3>'+esc(q.prompt)+'</h3><p class="rationale">'+esc(q.rationale)+'</p>'+(q.options||[]).map(o=>'<div class="option-hint">• '+esc(o)+'</div>').join("")+'<textarea rows="3" maxlength="2000" data-question="'+esc(q.id)+'" placeholder="Your answer…"></textarea></article>').join(""):'<div class="panel" style="padding:20px">There are no questions to answer yet.</div>';
-  if(!data.questions.length)$("clientSuccess").classList.remove("hidden");
-  const submit=document.createElement("button");submit.className="primary-btn";submit.textContent="Send answers to freelancer";submit.id="sendAnswers";
-  $("clientQuestions").after(submit);submit.addEventListener("click",sendAnswers);
- }catch(e){$("clientProjectTitle").textContent="This clarification link is unavailable";$("clientError").textContent=e.message;$("clientError").classList.remove("hidden");}
-}
-async function sendAnswers(){
- const fields=[...document.querySelectorAll("[data-question]")].filter(el=>el.value.trim());
- if(!fields.length){$("clientError").textContent="Please answer at least one question before submitting.";$("clientError").classList.remove("hidden");return;}
- const button=$("sendAnswers");button.disabled=true;button.textContent="Sending…";
- try{
-  for(const field of fields){
-   await request("/api/share/"+encodeURIComponent(projectId)+"/answers/"+field.dataset.question,{method:"POST",body:JSON.stringify({client_name:$("clientName").value.trim()||"Client",answer:field.value.trim()})});
-   field.disabled=true;
+  const questions=data.questions||[];
+  $("clientQuestions").innerHTML=questions.length?questions.map(q=>{
+   const options=(q.options||[]).map(option=>
+    '<label class="client-option"><input type="radio" name="choice-'+esc(q.id)+'" data-choice-for="'+esc(q.id)+'" value="'+esc(option)+'"><span>'+esc(option)+'</span></label>'
+   ).join("");
+   const branchQuestion=q.prompt.toLowerCase().includes("what do you mean by");
+   return '<article class="question-card client-question" data-question-card="'+esc(q.id)+'"><div class="impact">'+esc(q.impact)+' IMPACT</div><h3>'+esc(q.prompt)+'</h3><p class="rationale">'+esc(q.rationale)+'</p>'+
+    (options?'<div class="client-options">'+options+'</div>':'')+
+    '<textarea class="text-input" rows="3" maxlength="2000" data-question="'+esc(q.id)+'" placeholder="'+(options?(branchQuestion?'Choose one interpretation or explain a different workflow…':'Select an option or add details…'):'Your answer…')+'"></textarea></article>';
+  }).join(""):'<div class="panel" style="padding:20px">There are no open clarification questions right now. Your previous answers may be awaiting freelancer review. Refresh this page after the freelancer reviews them.</div>';
+  $("clientQuestions").hidden=!questions.length;
+  if(!questions.length)$("clientSuccess").classList.remove("hidden");
+  if(questions.length){
+   const submit=document.createElement("button");
+   submit.className="primary-btn";
+   submit.textContent="Send answers to freelancer";
+   submit.id="sendAnswers";
+   $("clientQuestions").after(submit);
+   submit.addEventListener("click",sendAnswers);
   }
-  $("clientSuccess").classList.remove("hidden");$("clientError").classList.add("hidden");button.textContent="Answers sent ✓";
- }catch(e){$("clientError").textContent=e.message;$("clientError").classList.remove("hidden");button.disabled=false;button.textContent="Send answers to freelancer";}
+ }catch(e){
+  $("clientProjectTitle").textContent="This clarification link is unavailable";
+  $("clientError").textContent=e.message;
+  $("clientError").classList.remove("hidden");
+ }
+}
+
+async function sendAnswers(){
+ const cards=[...document.querySelectorAll("[data-question-card]")];
+ const submissions=cards.map(card=>{
+  const id=card.dataset.questionCard;
+  const selected=card.querySelector('input[type="radio"]:checked')?.value||"";
+  const notes=card.querySelector("textarea").value.trim();
+  const answer=[selected,notes?(selected?"Additional details: "+notes:notes):""].filter(Boolean).join("\n");
+  return {id,answer,card};
+ }).filter(item=>item.answer.trim());
+ if(!submissions.length){
+  $("clientError").textContent="Choose an option or enter an answer before submitting.";
+  $("clientError").classList.remove("hidden");
+  return;
+ }
+ const button=$("sendAnswers");
+ button.disabled=true;
+ button.textContent="Sending…";
+ try{
+  for(const item of submissions){
+   await request("/api/share/"+encodeURIComponent(shareToken)+"/answers/"+encodeURIComponent(item.id),{
+    method:"POST",
+    body:JSON.stringify({client_name:$("clientName").value.trim()||"Client",answer:item.answer})
+   });
+   item.card.querySelectorAll("input,textarea").forEach(field=>field.disabled=true);
+  }
+  $("clientSuccess").textContent="Your answers have been sent. They remain pending until the freelancer reviews them. Refresh this link after approval to see any branch-specific follow-up questions.";
+  $("clientSuccess").classList.remove("hidden");
+  $("clientError").classList.add("hidden");
+  button.textContent="Answers sent ✓";
+ }catch(e){
+  $("clientError").textContent=e.message;
+  $("clientError").classList.remove("hidden");
+  button.disabled=false;
+  button.textContent="Send answers to freelancer";
+ }
 }
 init();
