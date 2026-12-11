@@ -17,6 +17,12 @@ WEBSITE_DECISION_RULES = [
                 "deliverables": ["Contact or enquiry form", "Email notification"],
                 "dependencies": ["Form fields", "Notification recipient"],
                 "effort": "low",
+                "acceptance_criteria": [
+                    "Product catalogue is visible without creating an order.",
+                    "The enquiry form validates required fields and confirms successful submission.",
+                    "The configured enquiry recipient receives the submitted request.",
+                    "No cart, checkout or payment is presented as part of this branch.",
+                ],
                 "follow_up_questions": [
                     {"prompt": "Who should receive each customer enquiry?", "rationale": "The notification recipient determines how enquiries reach the bakery.", "options": [], "impact": "medium"},
                     {"prompt": "Which details must the enquiry form collect?", "rationale": "The required fields define the form and the information the bakery needs to respond.", "options": ["Customer name and contact details", "Product or item of interest", "Message only", "Other / not decided"], "impact": "medium"},
@@ -28,6 +34,12 @@ WEBSITE_DECISION_RULES = [
                 "deliverables": ["Product catalogue", "Order request form", "Order confirmation workflow"],
                 "dependencies": ["Product data", "Availability process", "Manual confirmation owner"],
                 "effort": "medium",
+                "acceptance_criteria": [
+                    "Customers can select products and submit an order request.",
+                    "The request is stored or delivered to the named bakery order owner.",
+                    "The bakery can manually confirm or decline the request.",
+                    "No online payment or automatic stock deduction is assumed.",
+                ],
                 "follow_up_questions": [
                     {"prompt": "Will customers collect orders, receive delivery, or have both options?", "rationale": "Pickup and delivery change the order fields and fulfilment workflow.", "options": ["Pickup", "Delivery", "Both", "Not decided"], "impact": "high"},
                     {"prompt": "Who will review and manually confirm each order request?", "rationale": "The order request needs a clear person or team responsible for confirmation.", "options": [], "impact": "medium"},
@@ -40,6 +52,12 @@ WEBSITE_DECISION_RULES = [
                 "deliverables": ["Product catalogue", "Shopping cart", "Checkout", "Payment integration", "Order management"],
                 "dependencies": ["Payment provider", "Shipping or fulfilment rules", "Tax and refund policy", "Product inventory"],
                 "effort": "high",
+                "acceptance_criteria": [
+                    "Customers can review a cart and complete checkout.",
+                    "Successful and failed payment outcomes are handled explicitly.",
+                    "Each order receives a traceable status.",
+                    "Refund, fulfilment and stock rules are reflected in order handling.",
+                ],
                 "follow_up_questions": [
                     {"prompt": "Which payment provider should handle online checkout?", "rationale": "The payment provider determines the payment integration and test requirements.", "options": [], "impact": "high"},
                     {"prompt": "Will orders be picked up, delivered, or have both fulfilment options?", "rationale": "Fulfilment rules affect checkout fields, delivery charges and order handling.", "options": ["Pickup", "Delivery", "Both", "Not decided"], "impact": "high"},
