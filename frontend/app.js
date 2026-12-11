@@ -172,7 +172,7 @@ function renderQuestions(questions, decisions = []) {
         '<div class="question-editor hidden" data-question-editor="' + esc(question.id) + '">' +
         '<label>Question</label><input class="text-input" data-edit-prompt value="' + esc(question.prompt) + '">' +
         '<label>Why this matters</label><textarea class="text-input" rows="2" data-edit-rationale>' + esc(question.rationale) + '</textarea>' +
-        '<label>Answer options (one per line)</label><textarea class="text-input" rows="3" data-edit-options>' + esc((question.options || []).join("\n")) + '</textarea>' +
+        '<label>Answer options (one per line)</label><textarea class="text-input" rows="3" data-edit-options' + (question.branch_phrase && !question.branch_label ? ' disabled' : '') + '>' + esc((question.options || []).join("\n")) + '</textarea>' + (question.branch_phrase && !question.branch_label ? '<small class="quiet">These options come from the deterministic decision rules and cannot be edited here.</small>' : '') +
         '<label>Priority</label><select class="text-input" data-edit-impact>' +
         ["high","medium","low"].map(level => '<option value="' + level + '"' + (question.impact === level ? " selected" : "") + '>' + level + '</option>').join("") +
         '</select><div class="review-actions"><button class="approve-btn" data-save-question="' + esc(question.id) + '">Save question</button>' +
