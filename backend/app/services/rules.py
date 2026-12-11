@@ -172,10 +172,7 @@ MEDIUM_PRIORITY_TERMS = (
 
 def is_covered_by_branch_rule_question(question: dict, ambiguities: list[dict]) -> bool:
     """Return true when a candidate question is already owned by a deterministic branch."""
-    question_text = " ".join(
-        [str(question.get("prompt", "")), str(question.get("rationale", ""))]
-        + [str(value) for value in question.get("options", [])]
-    ).casefold()
+    question_text = str(question.get("prompt", "")).casefold()
 
     for ambiguity in ambiguities:
         if ambiguity.get("mapping_source") != "deterministic_website_rule":
@@ -248,8 +245,25 @@ def map_website_impacts(message: str, ai_ambiguities: list[dict]) -> list[dict]:
 
         start, end, matched_keyword = min(matches, key=lambda item: item[0])
         exact_phrase = message[start:end]
-        context_start = max(0, start - 70)
-        context_end = min(len(message), end + 90)
+        sentence_start = max(
+            message.rfind(".", 0, start),
+            message.rfind("!", 0, start),
+            message.rfind("?", 0, start),
+        ) + 1
+        sentence_start = len(message[:sentence_start]) - len(message[:sentence_start].lstrip())
+        sentence_ends = [
+            position + 1
+            for punctuation in (".", "!", "?")
+            if (position := message.find(punctuation, end)) >= 0
+        ]
+        sentence_end = min(sentence_ends) if sentence_ends else len(message)
+
+        if sentence_end - sentence_start <= 2000:
+            context_start, context_end = sentence_start, sentence_end
+        else:
+            context_start = max(0, start - 70)
+            context_end = min(len(message), end + 90)
+
         # A context window may land inside a long word. Extend it rather than
         # displaying a misleading truncated fragment as source evidence.
         while (

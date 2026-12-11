@@ -308,3 +308,38 @@ def test_manual_fallback_adds_deadline_question_even_with_an_order_branch():
 
     assert any(item["text"] == "Specific calendar launch date" for item in result["missing"])
     assert any("calendar date" in question["prompt"].casefold() for question in result["questions"])
+
+
+
+def test_date_question_is_not_removed_by_order_branch_overlap_terms():
+    from backend.app.services.rules import is_covered_by_branch_rule_question
+
+    order_branch = map_website_impacts(
+        "Customers should be able to order online.", []
+    )
+    date_question = {
+        "prompt": "What calendar date should the website be ready for?",
+        "rationale": (
+            "A specific calendar date is needed for delivery planning."
+        ),
+        "options": [],
+        "impact": "high",
+    }
+
+    assert not is_covered_by_branch_rule_question(date_question, order_branch)
+
+
+def test_order_evidence_quote_includes_complete_ambiguity_sentence():
+    message = (
+        "Hi, customers should order online, but we have not decided whether "
+        "this means sending an order request for manual confirmation or paying "
+        "through checkout. Please include a contact form."
+    )
+    branch = map_website_impacts(message, [])[0]
+
+    assert branch["source_quote"] == (
+        "Hi, customers should order online, but we have not decided whether "
+        "this means sending an order request for manual confirmation or paying "
+        "through checkout."
+    )
+    assert message[branch["source_start"]:branch["source_end"]] == branch["source_quote"]
