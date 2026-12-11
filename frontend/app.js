@@ -34,7 +34,8 @@ function renderFindings(id,items,kind){
 function renderProject(p){
   $("workspace").classList.remove("hidden");
   $("projectHeading").textContent=p.title;
-  $("summaryCard").innerHTML='<strong>AI-generated working summary</strong><p>'+esc(p.analysis.summary)+'</p>';
+  const manualFallback=p.analysis.analysis_mode==="manual_fallback";
+  $("summaryCard").innerHTML='<strong>'+(manualFallback?'Manual fallback — AI provider unavailable':'AI-generated working summary')+'</strong><p>'+esc(p.analysis.summary)+'</p>'+(p.analysis.analysis_warning?'<p class="error">'+esc(p.analysis.analysis_warning)+'</p>':'');
   const a=p.analysis;
   $("confirmedCount").textContent=a.confirmed.length;$("ambiguousCount").textContent=a.ambiguous.length;$("missingCount").textContent=a.missing.length;$("conflictCount").textContent=a.conflicts.length;
   renderFindings("confirmedList",a.confirmed,"No explicitly confirmed requirements found.");
