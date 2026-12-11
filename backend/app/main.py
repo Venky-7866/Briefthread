@@ -112,15 +112,16 @@ def _append_decision_history(
 
     conn.execute(
         """INSERT INTO decision_history
-           (id,project_id,question_id,answer_id,client_name,submitted_answer,
+           (id,project_id,question_id,answer_id,client_name,reviewed_by,submitted_answer,
             approved_answer,status,version,created_at,reviewed_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             str(uuid.uuid4()),
             project_id,
             question_id,
             answer_id,
             answer["client_name"] if answer else "Client",
+            "Freelancer (owner-token review)",
             answer["answer"] if answer else "",
             approved_answer,
             status,
@@ -202,7 +203,7 @@ def load_project(project_id: str):
         project["decisions"] = [dict(decision) for decision in decisions]
 
         history = conn.execute(
-            """SELECT question_id,answer_id,client_name,submitted_answer,
+            """SELECT question_id,answer_id,client_name,reviewed_by,submitted_answer,
                       approved_answer,status,version,created_at,reviewed_at
                FROM decision_history WHERE project_id=?
                ORDER BY question_id,version""",
