@@ -510,6 +510,26 @@ $("briefOutput").addEventListener("input", () => {
   $("briefStatus").textContent = "Manual edits · copy to keep them";
 });
 $("refreshBrief").addEventListener("click", () => loadBrief(true));
+
+$("refreshProject").addEventListener("click", async () => {
+  if (!activeProject) return;
+  const button = $("refreshProject");
+  button.disabled = true;
+  button.textContent = "Refreshing…";
+  try {
+    const updated = await api("/api/projects/" + activeProject.id);
+    applyProjectUpdate(updated);
+    showWorkspaceNotice(
+      "Client replies refreshed. Pending answers and decision history are up to date.",
+      "success"
+    );
+  } catch (error) {
+    showWorkspaceNotice("Could not refresh client replies: " + error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Refresh client replies";
+  }
+});
 $("briefBtn").addEventListener("click", () =>
   $("briefSection").scrollIntoView({behavior:"smooth", block:"start"})
 );
