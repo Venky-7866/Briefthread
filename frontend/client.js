@@ -14,6 +14,9 @@ async function init(){
   const data=await request("/api/share/"+encodeURIComponent(shareToken));
   $("clientProjectTitle").textContent=data.project_title;
   $("clientSummary").textContent=data.summary;
+  $("clientAnalysisNote").textContent=data.analysis_mode==="manual_fallback"
+   ? (data.analysis_warning||"Manual fallback is active. No AI analysis is available; review all suggested choices with the freelancer.")
+   : "AI-generated working summary only. It does not approve or add requirements to the project scope.";
   const questions=data.questions||[];
   $("clientQuestions").innerHTML=questions.length?questions.map(q=>{
    const options=(q.options||[]).map(option=>
@@ -23,9 +26,8 @@ async function init(){
    return '<article class="question-card client-question" data-question-card="'+esc(q.id)+'"><div class="impact">'+esc(q.impact)+' IMPACT</div><h3>'+esc(q.prompt)+'</h3><p class="rationale">'+esc(q.rationale)+'</p>'+
     (options?'<div class="client-options">'+options+'</div>':'')+
     '<textarea class="text-input" rows="3" maxlength="2000" data-question="'+esc(q.id)+'" placeholder="'+(options?(branchQuestion?'Choose one interpretation or explain a different workflow…':'Select an option or add details…'):'Your answer…')+'"></textarea></article>';
-  }).join(""):'<div class="panel" style="padding:20px">There are no open clarification questions right now. Your previous answers may be awaiting freelancer review. Refresh this page after the freelancer reviews them.</div>';
-  $("clientQuestions").hidden=!questions.length;
-  if(!questions.length)$("clientSuccess").classList.remove("hidden");
+  }).join(""):'<div class="panel" style="padding:20px">There are no open clarification questions right now. If the freelancer has just reviewed a decision, refresh this page to see any newly activated follow-up questions.</div>';
+  $("clientQuestions").hidden=false;
   if(questions.length){
    const submit=document.createElement("button");
    submit.className="primary-btn";

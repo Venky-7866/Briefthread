@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class StrictModel(BaseModel):
@@ -19,6 +19,13 @@ class EvidenceFinding(StrictModel):
     source_start: int | None = Field(default=None, ge=0)
     source_end: int | None = Field(default=None, ge=0)
 
+    @field_validator("text")
+    @classmethod
+    def evidence_text_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Evidence text cannot be blank.")
+        return value
+
 
 class Interpretation(StrictModel):
     label: str = Field(min_length=1, max_length=120)
@@ -27,6 +34,21 @@ class Interpretation(StrictModel):
     dependencies: list[str] = Field(default_factory=list, max_length=20)
     acceptance_criteria: list[str] = Field(default_factory=list, max_length=30)
     effort: Literal["low", "medium", "high"] = "medium"
+
+    @field_validator("label", "meaning")
+    @classmethod
+    def interpretation_text_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Interpretation labels and meanings cannot be blank.")
+        return value.strip()
+
+    @field_validator("deliverables", "dependencies", "acceptance_criteria")
+    @classmethod
+    def clean_scope_items(cls, values: list[str]) -> list[str]:
+        cleaned = [value.strip() for value in values if value.strip()]
+        if any(len(value) > 500 for value in cleaned):
+            raise ValueError("Scope items must be 500 characters or fewer.")
+        return cleaned
 
 
 class Ambiguity(StrictModel):
@@ -37,12 +59,35 @@ class Ambiguity(StrictModel):
     source_start: int | None = Field(default=None, ge=0)
     source_end: int | None = Field(default=None, ge=0)
 
+    @field_validator("phrase", "why_it_matters")
+    @classmethod
+    def ambiguity_text_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Ambiguity text cannot be blank.")
+        return value.strip()
+
 
 class ClarificationQuestion(StrictModel):
     prompt: str = Field(min_length=1, max_length=500)
     rationale: str = Field(default="", max_length=2000)
     options: list[str] = Field(default_factory=list, max_length=20)
     impact: ImpactLevel = "medium"
+
+    @field_validator("prompt")
+    @classmethod
+    def question_prompt_not_blank(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Question prompt cannot be blank.")
+        return cleaned
+
+    @field_validator("options")
+    @classmethod
+    def clean_question_options(cls, values: list[str]) -> list[str]:
+        cleaned = [value.strip() for value in values if value.strip()]
+        if any(len(value) > 500 for value in cleaned):
+            raise ValueError("Question options must be 500 characters or fewer.")
+        return cleaned
 
 
 class AnalysisResult(StrictModel):
@@ -120,7 +165,10 @@ class UpdateQuestionRequest(StrictModel):
     @field_validator("prompt")
     @classmethod
     def prompt_not_blank(cls, value: str) -> str:
-        return value.strip()
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Question prompt cannot be blank.")
+        return cleaned
 
     @field_validator("options")
     @classmethod

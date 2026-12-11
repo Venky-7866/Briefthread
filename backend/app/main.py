@@ -308,6 +308,8 @@ def read_share(share_token: str, response: Response):
     return {
         "project_title": project["title"],
         "summary": project["analysis"].get("summary", ""),
+        "analysis_mode": project["analysis"].get("analysis_mode", "ai_candidate"),
+        "analysis_warning": project["analysis"].get("analysis_warning", ""),
         "questions": [
             {
                 "id": question["id"],
