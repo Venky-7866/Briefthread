@@ -57,7 +57,7 @@ A chronological client message timeline preserves each submitted answer and time
 - Client links can be rotated. Share pages and API responses are sent with `no-store` and a strict referrer policy.
 - The server sets a restrictive Content Security Policy and standard browser security headers, and rejects mutating API request bodies larger than 128 KiB.
 - Dynamic text is escaped before it is inserted into HTML; text-only DOM updates use `textContent`.
-- There is no per-IP or account-based rate limiting, user recovery, or self-service data deletion in this hackathon MVP. Do not treat it as a production multi-tenant service.
+- There is no distributed/per-IP rate limiting, account recovery across devices, or self-service data deletion in this hackathon MVP. The latest project can be restored in the same browser while its owner token remains in browser storage; clearing that storage can still remove access. Do not treat it as a production multi-tenant service.
 - Hosted deployments should use the optional Turso/libSQL configuration or another durable database. Local SQLite durability depends on the host filesystem; Render Free services have an ephemeral filesystem.
 
 ## Verification and evidence
