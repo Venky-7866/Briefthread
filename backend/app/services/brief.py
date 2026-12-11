@@ -1,4 +1,8 @@
-def _selected_interpretations(analysis: dict, questions: list[dict], approved_by_question: dict) -> dict:
+def _selected_interpretations(
+    analysis: dict,
+    questions: list[dict],
+    approved_by_question: dict,
+) -> dict:
     selected = {}
     for question in questions:
         answer = approved_by_question.get(question["id"])
@@ -12,7 +16,8 @@ def _selected_interpretations(analysis: dict, questions: list[dict], approved_by
                 continue
             match = next(
                 (
-                    option for option in ambiguity.get("interpretations", [])
+                    option
+                    for option in ambiguity.get("interpretations", [])
                     if answer.casefold().startswith(option.get("label", "").casefold())
                 ),
                 None,
@@ -23,15 +28,44 @@ def _selected_interpretations(analysis: dict, questions: list[dict], approved_by
     return selected
 
 
-def compile_brief(project: dict, questions: list[dict], decisions: list[dict]) -> str:
-    approved_by_question = {item["question_id"]: item["approved_answer"] for item in decisions}
+def _approved_objective(analysis: dict) -> str:
+    """Never promote the model's free-form summary into an approved project objective."""
+    confirmed = analysis.get("confirmed", [])
+    if not confirmed:
+        return (
+            "To be confirmed. The model-generated working summary is not treated "
+            "as an approved requirement or project objective."
+        )
+    statements = [item["text"] for item in confirmed if item.get("text")]
+    if not statements:
+        return "To be confirmed from source-verified requirements and freelancer-approved decisions."
+    return "Source-verified requirements: " + "; ".join(statements)
+
+
+def compile_brief(
+    project: dict,
+    questions: list[dict],
+    decisions: list[dict],
+) -> str:
+    approved_by_question = {
+        item["question_id"]: item["approved_answer"]
+        for item in decisions
+    }
+    active_questions = [
+        question for question in questions
+        if question.get("active", 1)
+    ]
     analysis = project["analysis"]
-    selected = _selected_interpretations(analysis, questions, approved_by_question)
+    selected = _selected_interpretations(
+        analysis,
+        active_questions,
+        approved_by_question,
+    )
     lines = [
         f"# Project brief: {project['title']}",
         "",
         "## Project objective",
-        analysis.get("summary", "Objective to be confirmed."),
+        _approved_objective(analysis),
         "",
         "## Original client request",
         f"> {project['original_message'].replace(chr(10), chr(10) + '> ')}",
@@ -46,11 +80,11 @@ def compile_brief(project: dict, questions: list[dict], decisions: list[dict]) -
             for item in confirmed
         )
     else:
-        lines.append("- No requirements have been confirmed from the original message yet.")
+        lines.append("- No source-verified requirements have been confirmed yet.")
 
     lines.extend(["", "## Approved client decisions"])
     approved_count = 0
-    for question in questions:
+    for question in active_questions:
         answer = approved_by_question.get(question["id"])
         if answer:
             lines.append(f"- **{question['prompt']}** {answer}")
@@ -62,16 +96,27 @@ def compile_brief(project: dict, questions: list[dict], decisions: list[dict]) -
     if selected:
         for phrase, item in selected.items():
             option = item["option"]
-            lines.append(f"- Approved interpretation for “{phrase}”: **{option['label']}** — {option['meaning']}")
-            lines.extend(f"  - [ ] {deliverable}" for deliverable in option.get("deliverables", []))
+            lines.append(
+                f"- Approved interpretation for “{phrase}”: "
+                f"**{option['label']}** — {option['meaning']}"
+            )
+            lines.extend(
+                f"  - [ ] {deliverable}"
+                for deliverable in option.get("deliverables", [])
+            )
     else:
-        lines.append("- To be confirmed. Candidate interpretation deliverables are not part of the approved scope.")
+        lines.append(
+            "- To be confirmed. Candidate interpretation deliverables are not part of the approved scope."
+        )
 
     lines.extend(["", "## Dependencies"])
     dependency_lines = []
-    for phrase, item in selected.items():
-        for dependency in item["option"].get("dependencies", []):
-            dependency_lines.append(f"- {dependency} _(for approved {item['option']['label']} branch; confirm details before estimating)_")
+    for item in selected.values():
+        option = item["option"]
+        for dependency in option.get("dependencies", []):
+            dependency_lines.append(
+                f"- {dependency} _(for approved {option['label']} branch; confirm details before estimating)_"
+            )
     if dependency_lines:
         lines.extend(dependency_lines)
     else:
@@ -95,7 +140,9 @@ def compile_brief(project: dict, questions: list[dict], decisions: list[dict]) -
     if unselected_lines:
         lines.extend(unselected_lines)
     else:
-        lines.append("- No interpretation has been explicitly excluded yet; confirm exclusions with the client.")
+        lines.append(
+            "- No alternative interpretation has been explicitly excluded; confirm exclusions with the client."
+        )
 
     lines.extend([
         "",
@@ -112,11 +159,14 @@ def compile_brief(project: dict, questions: list[dict], decisions: list[dict]) -
         "",
         "## Open questions / awaiting confirmation",
     ])
-    open_items = [q for q in questions if q["id"] not in approved_by_question]
+    open_items = [
+        question for question in active_questions
+        if question["id"] not in approved_by_question
+    ]
     if open_items:
         lines.extend(
-            f"- {q['prompt']} _(Impact: {q['impact']}; awaiting client response and freelancer approval.)_"
-            for q in open_items
+            f"- {question['prompt']} _(Impact: {question['impact']}; awaiting client response and freelancer approval.)_"
+            for question in open_items
         )
     else:
         lines.append("- None.")
@@ -126,9 +176,13 @@ def compile_brief(project: dict, questions: list[dict], decisions: list[dict]) -
         phrase = ambiguity.get("phrase", "")
         selected_option = selected.get(phrase, {}).get("option")
         if selected_option:
-            lines.append(f"- “{phrase}” — approved branch: {selected_option['label']}.")
+            lines.append(
+                f"- “{phrase}” — approved branch: {selected_option['label']}."
+            )
         else:
-            lines.append(f"- “{phrase}” — no branch has been approved; options remain candidates only.")
+            lines.append(
+                f"- “{phrase}” — no branch has been approved; options remain candidates only."
+            )
             for option in ambiguity.get("interpretations", []):
                 lines.append(
                     f"  - {option['label']}: {option['meaning']} "
@@ -138,8 +192,8 @@ def compile_brief(project: dict, questions: list[dict], decisions: list[dict]) -
     lines.extend([
         "",
         "## Approval status",
-        f"- {approved_count} client decision(s) approved by the freelancer.",
-        f"- {len(open_items)} question(s) still awaiting confirmation.",
+        f"- {approved_count} current client decision(s) approved by the freelancer.",
+        f"- {len(open_items)} active question(s) still awaiting confirmation.",
         "",
         "---",
         "Generated by BriefThread. This is an editable draft, not a contract or an automatic scope commitment. Review it before sharing or relying on it.",
