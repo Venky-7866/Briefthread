@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f8faff">
   <meta name="description" content="An evidence-first workspace for turning client requests into clear, reviewable project scope.">
   <title>BriefThread — Clear scope before work begins</title>
-  <link rel="stylesheet" href="/static/styles.css?v=ui-20261211-12">
+  <link rel="stylesheet" href="/static/styles.css?v=ui-20261212-01">
 </head>
 <body>
   <header class="topbar"><div class="topbar-inner shell">
@@ -27,8 +27,7 @@
       <label for="projectTitle">Project name <span class="optional">optional</span></label>
       <input id="projectTitle" class="text-input" maxlength="120" autocomplete="off" placeholder="e.g. Bakery website">
       <label for="clientMessage">Client message</label>
-      <textarea id="clientMessage" rows="7" maxlength="12000" placeholder="Paste the client's message here…&#10;&#10;Example: I need a modern bakery website quickly. Show our cakes and let customers order online."></textarea>
-      <p class="quiet" role="note">Privacy: When OpenRouter is configured, this message is sent to OpenRouter for analysis. Use synthetic data for this judging demo; do not paste confidential or sensitive client information. AI findings remain proposals until you review them.</p>
+      <textarea id="clientMessage" rows="2" maxlength="12000" placeholder="Paste the client's message here…"></textarea>
       <div class="form-footer"><span id="charCount" class="quiet" aria-live="polite">0 / 12,000</span><button id="analyseBtn" class="primary-btn" type="button">Analyse request <span aria-hidden="true">↗</span></button></div>
       <p id="errorBox" class="error hidden" role="alert"></p>
     </section>
@@ -71,6 +70,6 @@
     </section>
     <footer><span>BriefThread</span><span>AI proposes. Evidence grounds. You approve.</span></footer>
   </main>
-  <script defer src="/static/app.js?v=ui-20261211-15"></script>
+  <script defer src="/static/app.js?v=ui-20261212-01"></script>
 </body>
 </html>
