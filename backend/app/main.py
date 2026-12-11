@@ -577,23 +577,44 @@ def update_question(
     verify_owner(project_id, x_owner_token)
     with connect() as conn:
         question = conn.execute(
-            "SELECT active FROM questions WHERE id=? AND project_id=?",
+            """SELECT active,branch_phrase,branch_label,options_json,sort_order
+               FROM questions WHERE id=? AND project_id=?""",
             (question_id, project_id),
         ).fetchone()
         if not question or not question["active"]:
             raise HTTPException(status_code=404, detail="Active question not found.")
+
+        # Deterministic root interpretation choices must remain aligned with the rule library.
+        options_json = (
+            question["options_json"]
+            if question["branch_phrase"] and question["branch_label"] is None
+            else json.dumps(payload.options)
+        )
         conn.execute(
             """UPDATE questions SET prompt=?,rationale=?,options_json=?,impact=?
                WHERE id=? AND project_id=?""",
             (
                 payload.prompt,
                 payload.rationale.strip(),
-                json.dumps(payload.options),
+                options_json,
                 payload.impact,
                 question_id,
                 project_id,
             ),
         )
+
+        priority_order = {"high": 0, "medium": 1, "low": 2}
+        active_rows = conn.execute(
+            "SELECT id,impact,sort_order FROM questions WHERE project_id=? AND active=1",
+            (project_id,),
+        ).fetchall()
+        active_rows = sorted(
+            active_rows,
+            key=lambda item: (priority_order.get(item["impact"], 2), item["sort_order"]),
+        )
+        for position, item in enumerate(active_rows):
+            if item["sort_order"] != position:
+                conn.execute("UPDATE questions SET sort_order=? WHERE id=?", (position, item["id"]))
         conn.commit()
     response.headers["Cache-Control"] = "no-store"
     return get_project(project_id)
