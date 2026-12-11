@@ -81,10 +81,16 @@ function renderReceipts(project){
 async function reviewAnswer(answerId,action){
   const edited=$("questionList").querySelector('[data-answer="'+answerId+'"].edit-answer');
   try{
+    const previousQuestionIds=new Set(activeProject.questions.map(question=>question.id));
     const updated=await api('/api/projects/'+activeProject.id+'/answers/'+answerId+'/review',{method:"POST",body:JSON.stringify({approved:action==="approve",edited_answer:edited?edited.value:null})});
     const shareUrl=activeProject.share_url;
     activeProject={...updated,share_url:shareUrl};
     renderQuestions(updated.questions);renderReceipts(activeProject);loadBrief();
+    const activated=updated.questions.filter(question=>!previousQuestionIds.has(question.id));
+    if(action==="approve"&&activated.length){
+      $("branchActivationNote").textContent=activated.length+" branch-specific follow-up question(s) are now active. Ask the client to refresh the same link.";
+      $("branchActivationNote").classList.remove("hidden");
+    }
   }catch(e){alert(e.message);}
 }
 async function loadBrief(){
