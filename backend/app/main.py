@@ -98,7 +98,7 @@ class RequestProtectionMiddleware:
                 await send_error(400, "Invalid Content-Length header.")
                 return
             if declared_length > self.MAX_API_BODY_BYTES:
-                await send_error(413, "Request body exceeds the 64 KiB API limit.")
+                await send_error(413, "Request body exceeds the 128 KiB API limit.")
                 return
 
         received = 0
@@ -115,7 +115,7 @@ class RequestProtectionMiddleware:
         try:
             await self.app(scope, limited_receive, secure_send)
         except _RequestBodyTooLarge:
-            await send_error(413, "Request body exceeds the 64 KiB API limit.")
+            await send_error(413, "Request body exceeds the 128 KiB API limit.")
 
 
 @asynccontextmanager
