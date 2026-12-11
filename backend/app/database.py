@@ -12,6 +12,11 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def storage_mode() -> str:
+    """Expose the configured persistence backend without revealing credentials."""
+    return "turso_libsql" if TURSO_DATABASE_URL and TURSO_AUTH_TOKEN else "local_sqlite"
+
+
 class DatabaseCursor:
     """Normalize SQLite/libSQL result rows to the mapping interface used by the app."""
     def __init__(self, cursor):
