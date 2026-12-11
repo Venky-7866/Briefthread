@@ -9,16 +9,55 @@
     if (target) target.textContent = message;
   };
 
-  function loadClerkFallback() {
-    if (window.Clerk) return Promise.resolve();
+  function clerkFrontendDomain(publishableKey) {
+    const parts = publishableKey.split("_");
+    if (parts.length < 3 || !["pk_test", "pk_live"].includes(parts.slice(0, 2).join("_"))) {
+      throw new Error("The Clerk publishable key has an invalid format.");
+    }
+    const encoded = parts[2].replace(/-/g, "+").replace(/_/g, "/");
+    let domain;
+    try {
+      domain = atob(encoded).replace(/\$$/, "");
+    } catch {
+      throw new Error("The Clerk publishable key could not be decoded.");
+    }
+    if (!/^[a-z0-9.-]+$/i.test(domain) || !domain.includes(".")) {
+      throw new Error("The Clerk publishable key contains an invalid Frontend API domain.");
+    }
+    return domain;
+  }
+
+  function loadScript(src, attributes = {}) {
     return new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = "https://unpkg.com/@clerk/clerk-js@5/dist/clerk.browser.js";
-      script.crossOrigin = "anonymous";
+      script.src = src;
       script.async = true;
-      script.onload = () => window.Clerk ? resolve() : reject(new Error("Clerk SDK loaded but did not initialize."));
-      script.onerror = () => reject(new Error("Could not load Clerk from the primary or backup CDN. Check the browser network connection or CDN access."));
+      script.crossOrigin = "anonymous";
+      Object.entries(attributes).forEach(([name, value]) => script.setAttribute(name, value));
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error("Clerk could not load a required script from its Frontend API."));
       document.head.appendChild(script);
+    });
+  }
+
+  async function loadClerk(publishableKey) {
+    const domain = clerkFrontendDomain(publishableKey);
+    const base = `https://${domain}/npm`;
+
+    await loadScript(`${base}/@clerk/ui@1/dist/ui.browser.js`);
+    await loadScript(`${base}/@clerk/clerk-js@6/dist/clerk.browser.js`, {
+      "data-clerk-publishable-key": publishableKey,
+    });
+
+    if (!window.Clerk) {
+      throw new Error("Clerk's SDK script loaded but did not create the Clerk instance. Check the Frontend API domain and publishable key.");
+    }
+    if (!window.__internal_ClerkUICtor) {
+      throw new Error("Clerk's UI bundle loaded but did not register its UI components.");
+    }
+
+    await window.Clerk.load({
+      ui: { ClerkUI: window.__internal_ClerkUICtor },
     });
   }
 
@@ -28,10 +67,9 @@
       if (!configResponse.ok) throw new Error("Could not load sign-in configuration.");
       const config = await configResponse.json();
       if (!config.clerk_publishable_key) throw new Error("Clerk is not configured on the server yet.");
-      if (!window.Clerk) await loadClerkFallback();
-      if (!window.Clerk) throw new Error("The sign-in service did not load. Refresh the page to try again.");
 
-      await window.Clerk.load({publishableKey: config.clerk_publishable_key});
+      await loadClerk(config.clerk_publishable_key);
+
       window.BriefThreadAuth = {
         getToken: async () => {
           const token = await window.Clerk.session?.getToken();
@@ -76,6 +114,7 @@
       window.Clerk.addListener(update);
       update({user: window.Clerk.user});
     } catch (error) {
+      console.error("BriefThread Clerk initialization failed:", error);
       showMessage(error.message || "Sign-in could not be initialized.");
     }
   }
