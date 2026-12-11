@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BriefThread clip</title>
+  <link rel="stylesheet" href="popup.css">
+  <script defer src="popup.js"></script>
+</head>
+<body>
+  <main>
+    <div class="brand">BriefThread <span>SELECTED MESSAGE</span></div>
+    <h1>Capture a client message</h1>
+    <p class="intro">Select the relevant text on the current page, then capture it here.</p>
+    <button id="capture" class="primary" type="button">Capture selected text</button>
+    <label for="message">Captured text (editable)</label>
+    <textarea id="message" rows="8" placeholder="Your selected text appears here."></textarea>
+    <div class="actions">
+      <button id="copy" type="button" disabled>Copy text</button>
+      <button id="open" type="button">Open BriefThread</button>
+    </div>
+    <p id="status" role="status" aria-live="polite">Nothing has been sent. Review the text before copying it.</p>
+    <p class="privacy">Privacy: selection remains in this popup. The extension has no website host permissions, makes no network requests, and never submits a message.</p>
+  </main>
+</body>
+</html>
