@@ -152,6 +152,19 @@ def test_bakery_request_runs_end_to_end_in_real_browser(tmp_path: Path) -> None:
                     assert "To be confirmed" in brief
                     assert "online payments" in brief.lower()
 
+                    # A normal reload restores the latest project in the same browser.
+                    owner_page.reload(wait_until="domcontentloaded")
+                    owner_page.locator("#workspace").wait_for(state="visible", timeout=10000)
+                    owner_page.wait_for_function(
+                        "() => document.querySelector('#workspaceNotice').textContent.includes('restored from this browser')",
+                        timeout=10000,
+                    )
+                    owner_page.wait_for_function(
+                        "() => document.querySelector('#briefOutput').value.includes('B — Manual order request')",
+                        timeout=10000,
+                    )
+                    assert owner_page.locator("#originalMessageText").inner_text() == BAKERY_MESSAGE
+
                     # The client sees only follow-ups for the approved manual-order branch.
                     client_page.reload(wait_until="domcontentloaded")
                     client_page.locator("#clientQuestions [data-question-card]").first.wait_for(
