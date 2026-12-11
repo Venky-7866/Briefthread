@@ -16,6 +16,12 @@ from .services.brief import compile_brief
 
 app = FastAPI(title="BriefThread API", version="0.1.0", description="Evidence-first project scoping for freelancers")
 
+def hash_owner_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+def owner_token_matches(stored_hash: str, token: str) -> bool:
+    return bool(stored_hash) and hmac.compare_digest(stored_hash, hash_owner_token(token))
+
 @app.on_event("startup")
 def startup():
     init_db()
@@ -35,7 +41,7 @@ async def create_project(payload: CreateProjectRequest):
 
     project_id = str(uuid.uuid4())
     owner_token = secrets.token_urlsafe(32)
-    owner_token_hash = hashlib.sha256(owner_token.encode("utf-8")).hexdigest()
+    owner_token_hash = hash_owner_token(owner_token)
     title = (payload.title or analysis.get("project_title") or "Untitled project").strip()[:120]
     questions = analysis.get("questions", [])
     with connect() as conn:
@@ -62,8 +68,7 @@ def verify_owner(project_id: str, owner_token: str | None):
     if not row:
         raise HTTPException(status_code=404, detail="Project not found.")
     stored_hash = row["owner_token_hash"] or ""
-    supplied_hash = hashlib.sha256(owner_token.encode("utf-8")).hexdigest()
-    if not stored_hash or not hmac.compare_digest(stored_hash, supplied_hash):
+    if not owner_token_matches(stored_hash, owner_token):
         raise HTTPException(status_code=403, detail="Invalid freelancer access token.")
 
 def load_project(project_id: str):
