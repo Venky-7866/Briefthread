@@ -9,16 +9,22 @@
 <body>
   <header class="topbar">
     <a class="brand" href="/"><span class="brand-mark">B</span><span>BriefThread</span></a>
-    <span class="top-note"><span class="status-dot"></span> Private browser workspace</span>
+    <div id="clerkUserButton" aria-label="Account menu"></div>
   </header>
   <main class="shell">
-    <section class="hero">
+    <section id="authGate" class="panel">
+      <div class="section-heading"><div><span class="step">01</span><h2>Sign in to your workspace</h2></div></div>
+      <p class="quiet">Your projects are private to your account. Clients can still respond through shared links without signing in.</p>
+      <div id="clerkSignIn"></div>
+      <p id="authError" class="error" role="alert"></p>
+    </section>
+    <section class="hero" data-auth-required hidden>
       <div class="eyebrow"><span class="pulse"></span> FREELANCER WORKSPACE</div>
       <h1>Turn vague requests into<br><em>clear decisions.</em></h1>
       <p class="hero-copy">Paste a client message. Find what is confirmed, what is unclear, and what each interpretation means for your scope.</p>
     </section>
 
-    <section class="intake panel">
+    <section class="intake panel" data-auth-required hidden>
       <div class="section-heading"><div><span class="step">01</span><h2>Start with the original request</h2></div><span class="quiet">Your text is preserved as submitted</span></div>
       <label for="projectTitle">Project name <span class="optional">optional</span></label>
       <input id="projectTitle" class="text-input" maxlength="120" placeholder="e.g. Bakery website">
@@ -54,5 +60,7 @@
     </section>
     <footer><span>BriefThread</span><span>AI proposes. Evidence grounds. You approve.</span></footer>
   </main>
-  <script src="/static/app.js"></script>
+  <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/@clerk/clerk-js@5/dist/clerk.browser.js"></script>
+  <script defer src="/static/auth.js"></script>
+  <script defer src="/static/app.js"></script>
 </body></html>
