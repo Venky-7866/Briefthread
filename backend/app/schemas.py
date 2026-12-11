@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator, model_validator
 
 
 class StrictModel(BaseModel):
@@ -53,6 +53,21 @@ class AnalysisResult(StrictModel):
     missing: list[EvidenceFinding] = Field(default_factory=list, max_length=50)
     conflicts: list[EvidenceFinding] = Field(default_factory=list, max_length=30)
     questions: list[ClarificationQuestion] = Field(default_factory=list, max_length=100)
+
+    @model_validator(mode="after")
+    def categories_match_finding_status(self):
+        expected = {
+            "confirmed": "confirmed",
+            "missing": "missing",
+            "conflicts": "conflict",
+        }
+        for category, status in expected.items():
+            findings = getattr(self, category)
+            if any(item.status != status for item in findings):
+                raise ValueError(
+                    f"Every item in {category} must have status='{status}'."
+                )
+        return self
 
 
 class CreateProjectRequest(StrictModel):
