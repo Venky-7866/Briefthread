@@ -4,7 +4,7 @@
 
 - Web application: one Render Web Service running Python and FastAPI, serving the HTML/CSS/JavaScript frontend and API from the same origin.
 - Database: SQLite, matching the submitted Round 1 architecture. The application uses the SQLite file at `DATABASE_PATH` or its default path.
-- AI: OpenRouter is the configured model provider for the provider adapter. Its API key is used only by the backend.
+- LLM adapter: the analysis layer uses a provider-neutral JSON completion interface. OpenRouter is the current concrete adapter, and its API key is used only by the backend.
 
 ## Render setup
 
@@ -30,7 +30,7 @@ Copy-Item .env.example .env
 uvicorn backend.app.main:app --reload
 ```
 
-Add the OpenRouter key to the local, untracked `.env` file. The Round 2 application uses SQLite; it does not require Neon, PostgreSQL, or a separate database service.
+Add the OpenRouter key to the local, untracked `.env` file. The application uses SQLite; it does not require Neon, PostgreSQL, or a separate database service. The provider-neutral interface keeps the analysis layer independent from the current OpenRouter adapter.
 
 ## Storage note
 
