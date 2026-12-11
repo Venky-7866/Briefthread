@@ -360,3 +360,51 @@ def test_order_evidence_quote_starts_at_sentence_containing_decision_phrase():
         "Customers should order online, but checkout versus manual confirmation is undecided."
     )
     assert message[branch["source_start"]:branch["source_end"]] == branch["source_quote"]
+
+
+
+def test_relative_deadline_rephrasing_question_is_suppressed_but_event_date_question_remains(monkeypatch):
+    async def fake_complete_json(system_prompt, user_prompt):
+        message = (
+            "We need a bakery website and hope to launch before our summer promotion."
+        )
+        return {
+            "project_title": "Bakery site",
+            "summary": "Candidate summary.",
+            "confirmed": [],
+            "ambiguous": [{
+                "phrase": "before our summer promotion",
+                "source_quote": "before our summer promotion",
+                "why_it_matters": "The launch timing is not precise.",
+                "interpretations": [
+                    {"label": "A", "meaning": "A specific launch date"},
+                    {"label": "B", "meaning": "Any time before the promotion"},
+                ],
+            }],
+            "missing": [],
+            "conflicts": [],
+            "questions": [
+                {
+                    "prompt": "What is the exact date for the summer promotion?",
+                    "rationale": "The event date provides a planning reference.",
+                    "options": [],
+                    "impact": "high",
+                },
+                {
+                    "prompt": "What do you mean by 'before our summer promotion'?",
+                    "rationale": "The timing phrase could have multiple meanings.",
+                    "options": ["Specific date", "Flexible timing"],
+                    "impact": "high",
+                },
+            ],
+        }
+
+    monkeypatch.setattr(analyzer, "complete_json", fake_complete_json)
+    result = asyncio.run(analyzer.analyse_message(
+        "We need a bakery website and hope to launch before our summer promotion."
+    ))
+
+    prompts = [question["prompt"].casefold() for question in result["questions"]]
+    assert "what calendar date should the website be ready for?" in prompts
+    assert "what is the exact date for the summer promotion?" in prompts
+    assert not any("what do you mean by" in prompt and "promotion" in prompt for prompt in prompts)

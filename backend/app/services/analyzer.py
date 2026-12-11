@@ -9,6 +9,23 @@ from .rules import (
     question_priority,
 )
 
+def _is_redundant_relative_deadline_question(question: dict, message: str) -> bool:
+    """Avoid asking clients to interpret relative timing after a concrete date question exists."""
+    if not needs_calendar_deadline_clarification(message):
+        return False
+
+    prompt = " ".join(str(question.get("prompt", "")).casefold().split())
+    asks_to_interpret = (
+        "what do you mean by" in prompt
+        or "what does" in prompt and "mean" in prompt
+    )
+    refers_to_relative_timing = any(
+        term in prompt
+        for term in ("before", "by ", "until", "launch", "promotion", "event", "asap", "soon", "quickly")
+    )
+    return asks_to_interpret and refers_to_relative_timing
+
+
 def _ensure_calendar_deadline(data: dict, message: str) -> None:
     """Keep relative/event-based launch timing open until a calendar date is known."""
     if not needs_calendar_deadline_clarification(message):
@@ -184,6 +201,8 @@ async def analyse_message(message: str) -> dict:
     for question in data["questions"]:
         prompt_key = " ".join(question["prompt"].casefold().split())
         is_root_decision = prompt_key in root_prompts
+        if _is_redundant_relative_deadline_question(question, message):
+            continue
         if not is_root_decision and is_covered_by_branch_rule_question(question, mapped):
             continue
         if prompt_key in seen_prompts:
