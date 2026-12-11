@@ -15,7 +15,6 @@
 5. Set environment variables:
    - `OPENROUTER_API_KEY`: your OpenRouter key (secret).
    - `OPENROUTER_MODEL`: a model available to your OpenRouter account.
-   - `APP_BASE_URL`: the actual public Render URL.
    - `OPENROUTER_SITE_URL`: the actual public Render URL.
    - `DATABASE_PATH`: optional SQLite file path; otherwise the application default is used.
 6. Deploy and test `/api/health`, then complete the bakery workflow using a non-sensitive sample request.
