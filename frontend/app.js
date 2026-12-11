@@ -67,9 +67,20 @@ function applyProjectUpdate(updated) {
   renderProject(activeProject);
 }
 
+function resizeClientMessage() {
+  const field = $("clientMessage");
+  field.style.height = "auto";
+  const maxHeight = 420;
+  const nextHeight = Math.min(field.scrollHeight, maxHeight);
+  field.style.height = nextHeight + "px";
+  field.classList.toggle("is-scrollable", field.scrollHeight > maxHeight);
+}
+
 $("clientMessage").addEventListener("input", event => {
   $("charCount").textContent = event.target.value.length.toLocaleString() + " / 12,000";
+  resizeClientMessage();
 });
+resizeClientMessage();
 
 $("analyseBtn").addEventListener("click", async () => {
   const rawMessage = $("clientMessage").value;
