@@ -11,9 +11,10 @@ An evidence-first project-scoping workspace for freelancers, initially focused o
 5. Map each interpretation to deliverables, dependencies and effort using the website-project rule library.
 6. Share clarification questions through a random client link.
 7. Let the client select a proposed interpretation or provide another answer. Answers remain pending until the freelancer reviews them.
-8. Activate only the selected branch's dependent questions after freelancer approval; unselected branch questions are retired.
-9. Let the freelancer edit or remove poor clarification suggestions. Reopening a decision retires the previous branch and preserves its versioned history.
-10. Generate an editable brief from source evidence and approved decisions, including the selected branch's acceptance criteria. Unresolved items remain open or marked "To be confirmed".
+8. Refresh client replies in the freelancer workspace, then review and approve or reject each pending answer explicitly.
+9. Activate only the selected branch's dependent questions after freelancer approval; unselected branch questions are retired.
+10. Let the freelancer edit or remove poor clarification suggestions. Reopening a decision retires the previous branch and preserves its versioned history.
+11. Generate an editable brief from source evidence and approved decisions, including the selected branch's acceptance criteria. Unresolved items remain open or marked "To be confirmed".
 
 ## Selected-message Chrome extension (prototype)
 
@@ -34,7 +35,7 @@ This is a local prototype, not a published Chrome Web Store extension.
 - LLM integration: provider-neutral JSON completion interface; OpenRouter is the configured adapter (server-side only)
 - Validation: Pydantic and exact source-quote checks
 - Decision logic: deterministic Python website-project rules and JSON data
-- Storage: SQLite, as selected in the Round 1 architecture
+- Storage: SQLite for local development and automated tests; optional Turso/libSQL for hosted durable storage when configured (verify the live health endpoint).
 - Hosting: one Render Web Service for the frontend and backend
 - Tests: Pytest, SQLite migration tests and GitHub Actions
 
@@ -45,7 +46,7 @@ A chronological client message timeline preserves each submitted answer and time
 ## Third-party components and data disclosure
 
 - AI analysis is requested through the OpenRouter API. The configured model defaults to `openai/gpt-4o-mini`; deployments can override it with `OPENROUTER_MODEL`.
-- When OpenRouter is configured, the pasted client message is sent to that provider for analysis. The intake page discloses this and advises using synthetic data for judging.
+- When OpenRouter is configured, the pasted client message is sent to the selected model provider for analysis. This third-party data flow is disclosed here and in [TESTING.md](TESTING.md); the intake UI does not currently display the former long-form privacy paragraph. Use synthetic messages for judging and never paste confidential client information.
 - The interface loads DM Sans and Manrope from Google Fonts.
 - No external client-message dataset is used. Use synthetic/sample messages for the judging demo.
 - The project uses FastAPI, Pydantic, HTTPX, SQLite or the optional Turso/libSQL backend, and standard browser HTML/CSS/JavaScript. The applicable package licences should be reviewed with the dependency versions installed for the final build.
@@ -58,6 +59,10 @@ A chronological client message timeline preserves each submitted answer and time
 - Dynamic text is escaped before it is inserted into HTML; text-only DOM updates use `textContent`.
 - There is no per-IP or account-based rate limiting, user recovery, or self-service data deletion in this hackathon MVP. Do not treat it as a production multi-tenant service.
 - Hosted deployments should use the optional Turso/libSQL configuration or another durable database. Local SQLite durability depends on the host filesystem; Render Free services have an ephemeral filesystem.
+
+## Verification and evidence
+
+See [TESTING.md](TESTING.md) for reproducible local checks, the Chromium end-to-end workflow test, backend coverage, deployed-service smoke-test steps and known testing limits. The automated browser scenario uses the clearly labelled manual fallback; it does not claim to validate live model quality or hosted uptime.
 
 ## Local setup
 
