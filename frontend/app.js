@@ -172,7 +172,7 @@ function renderQuestions(questions, decisions = []) {
     ? activeQuestions.map(question => {
       const answers = (question.answers || []).map(answer =>
         '<div class="answer-row">' +
-        '<div class="answer-meta">' + esc(answer.client_name) + ' · <span class="answer-status">' + esc(answer.status) + '</span></div>' +
+        '<div class="answer-meta">' + esc(answer.client_name) + ' · ' + esc(formatHistoryTime(answer.created_at)) + ' · <span class="answer-status">' + esc(answer.status) + '</span></div>' +
         (answer.status === "pending"
           ? '<textarea class="text-input edit-answer" data-answer="' + esc(answer.id) + '" rows="2" aria-label="Review or edit client answer">' + esc(answer.answer) + '</textarea>' +
             '<div class="review-actions"><button class="approve-btn" type="button" data-review="approve" data-answer="' + esc(answer.id) + '">Approve answer</button>' +
@@ -228,6 +228,55 @@ function renderQuestions(questions, decisions = []) {
   );
 }
 
+function formatHistoryTime(value) {
+  if (!value) return "Time not recorded";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString();
+}
+
+function buildScopeImpactDelta(ambiguity, previousAnswer, currentAnswer) {
+  if (!previousAnswer) return "First approved interpretation. No earlier approved choice exists for comparison.";
+  if (!ambiguity) return "This decision is not mapped to a deterministic interpretation. Compare the previous and current scope manually.";
+
+  const findOption = answer => (ambiguity.interpretations || []).find(option =>
+    String(answer || "").toLowerCase().startsWith(String(option.label || "").toLowerCase())
+  );
+  const before = findOption(previousAnswer);
+  const after = findOption(currentAnswer);
+  if (!before || !after) {
+    return "At least one answer is a custom or unmapped choice. No automatic scope delta is inferred; review the original wording and compare manually.";
+  }
+
+  const difference = (beforeItems, afterItems) => {
+    const beforeSet = new Set(beforeItems || []);
+    const afterSet = new Set(afterItems || []);
+    return {
+      added: [...afterSet].filter(item => !beforeSet.has(item)),
+      removed: [...beforeSet].filter(item => !afterSet.has(item)),
+    };
+  };
+  const deliverables = difference(before.deliverables, after.deliverables);
+  const dependencies = difference(before.dependencies, after.dependencies);
+  const criteria = difference(before.acceptance_criteria, after.acceptance_criteria);
+  const lines = [
+    "Previous choice: " + before.label + " (" + (before.effort || "unspecified") + " effort).",
+    "Current choice: " + after.label + " (" + (after.effort || "unspecified") + " effort).",
+  ];
+  const appendDifference = (label, change) => {
+    if (change.added.length) lines.push(label + " added: " + change.added.join(", "));
+    if (change.removed.length) lines.push(label + " removed: " + change.removed.join(", "));
+  };
+  appendDifference("Deliverables", deliverables);
+  appendDifference("Dependencies", dependencies);
+  appendDifference("Acceptance criteria", criteria);
+  if (before.effort !== after.effort) {
+    lines.push("Effort changed: " + (before.effort || "unspecified") + " → " + (after.effort || "unspecified") + ".");
+  }
+  if (lines.length === 2) lines.push("No deterministic deliverable, dependency or acceptance-criteria changes were detected.");
+  lines.push("Generated from the deterministic interpretation rules; freelancer must verify before estimating.");
+  return lines.join("\n");
+}
+
 function renderReceipts(project) {
   const decisions = project.decisions || [];
   const activeQuestions = (project.questions || []).filter(question => question.active !== 0);
@@ -267,6 +316,14 @@ function renderReceipts(project) {
     const prior = history.filter(item =>
       item.question_id === decision.question_id && item.version < (decision.version || 1)
     );
+    const previousApproved = prior
+      .filter(item => item.approved_answer)
+      .sort((a, b) => Number(b.version || 0) - Number(a.version || 0))[0];
+    const scopeDelta = buildScopeImpactDelta(
+      ambiguity,
+      previousApproved?.approved_answer || "",
+      decision.approved_answer
+    );
     return '<article class="receipt-card"><div class="receipt-head"><h3>' + esc(question.prompt) + '</h3>' +
       '<span class="receipt-version">Receipt v' + esc(decision.version || 1) + '</span></div>' +
       '<div class="receipt-grid">' +
@@ -275,6 +332,7 @@ function renderReceipts(project) {
       '<div class="receipt-field"><small>Freelancer-approved choice</small><p>' + esc(decision.approved_answer) + '</p></div>' +
       '<div class="receipt-field"><small>Reviewed by</small><p>' + esc(reviewedBy) + '</p></div>' +
       '<div class="receipt-field receipt-full"><small>Affected deliverables and dependencies</small><p>' + esc(impact) + '</p></div>' +
+      '<div class="receipt-field receipt-full"><small>Scope impact delta</small><p>' + esc(scopeDelta) + '</p></div>' +
       '<div class="receipt-field receipt-full"><small>Unresolved questions</small><p>' + esc(openQuestions.map(item => item.prompt).join("\n") || "No unresolved questions.") + '</p></div>' +
       (prior.length ? '<div class="receipt-field receipt-full"><small>Previous decision versions</small><p>' +
         prior.map(item => "v" + item.version + " — " + item.status + ": " + item.submitted_answer).map(esc).join("\n") +
@@ -290,7 +348,7 @@ function renderReceipts(project) {
     const question = (project.questions || []).find(candidate => candidate.id === item.question_id);
     return '<article class="history-item"><strong>' + esc(question?.prompt || "Removed question") +
       ' · v' + esc(item.version) + ' · ' + esc(item.status) + '</strong><p>' +
-      esc(item.client_name + ": " + item.submitted_answer) + '</p><small>Reviewed by ' + esc(item.reviewed_by || "Freelancer") + '</small></article>';
+      esc(item.client_name + ": " + item.submitted_answer) + '</p><small>Submitted ' + esc(formatHistoryTime(item.created_at)) + ' · reviewed ' + esc(formatHistoryTime(item.reviewed_at)) + ' by ' + esc(item.reviewed_by || "Freelancer") + '</small></article>';
   }).join("");
 
   $("receiptList").innerHTML = (currentReceipts || "") + (historical
