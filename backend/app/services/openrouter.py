@@ -5,7 +5,7 @@ from ..config import OPENROUTER_API_KEY, OPENROUTER_MODEL, OPENROUTER_SITE_URL, 
 class AIProviderError(Exception):
     pass
 
-async def complete_json(system_prompt: str, user_prompt: str) -> dict:
+async def _complete_json(system_prompt: str, user_prompt: str) -> dict:
     if not OPENROUTER_API_KEY:
         raise AIProviderError("OpenRouter is not configured. Add OPENROUTER_API_KEY to your server .env file.")
     headers = {
@@ -35,3 +35,10 @@ async def complete_json(system_prompt: str, user_prompt: str) -> dict:
         raise AIProviderError(f"OpenRouter returned HTTP {exc.response.status_code}: {detail}") from exc
     except (httpx.HTTPError, KeyError, IndexError, json.JSONDecodeError, TypeError) as exc:
         raise AIProviderError(f"Could not complete a valid OpenRouter response: {exc}") from exc
+
+
+class OpenRouterAdapter:
+    """Concrete provider adapter implementing BriefThread's JSON completion contract."""
+
+    async def complete_json(self, system_prompt: str, user_prompt: str) -> dict:
+        return await _complete_json(system_prompt, user_prompt)
