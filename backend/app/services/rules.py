@@ -202,7 +202,7 @@ def _ai_ambiguity_overlaps_deterministic_branch(candidate: dict, mapped: list[di
         if not rule:
             continue
         for term in rule.get("question_overlap_terms", []):
-            if re.search(rf"(?<!\\w){re.escape(term.casefold())}(?!\\w)", candidate_phrase):
+            if re.search(rf"(?<!\w){re.escape(term.casefold())}(?!\w)", candidate_phrase):
                 return True
     return False
 
