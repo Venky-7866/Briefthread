@@ -26,6 +26,23 @@ An evidence-first project-scoping workspace for freelancers, initially focused o
 - Hosting: one Render Web Service for the frontend and backend
 - Tests: Pytest, SQLite migration tests and GitHub Actions
 
+## Third-party components and data disclosure
+
+- AI analysis is requested through the OpenRouter API. The configured model defaults to `openai/gpt-4o-mini`; deployments can override it with `OPENROUTER_MODEL`.
+- When OpenRouter is configured, the pasted client message is sent to that provider for analysis. The intake page discloses this and advises using synthetic data for judging.
+- The interface loads DM Sans and Manrope from Google Fonts.
+- No external client-message dataset is used. Use synthetic/sample messages for the judging demo.
+- The project uses FastAPI, Pydantic, HTTPX, SQLite or the optional Turso/libSQL backend, and standard browser HTML/CSS/JavaScript. The applicable package licences should be reviewed with the dependency versions installed for the final build.
+
+## Security and known limitations
+
+- Freelancer access and client share links use high-entropy random bearer tokens; only token hashes are stored in the database.
+- Client links can be rotated. Share pages are sent with `no-store` and a strict referrer policy.
+- The server sets a restrictive Content Security Policy and standard browser security headers, and rejects mutating API request bodies larger than 64 KiB.
+- Dynamic text is escaped before it is inserted into HTML; text-only DOM updates use `textContent`.
+- There is no per-IP or account-based rate limiting, user recovery, or self-service data deletion in this hackathon MVP. Do not treat it as a production multi-tenant service.
+- Hosted deployments should use the optional Turso/libSQL configuration or another durable database. Local SQLite durability depends on the host filesystem; Render Free services have an ephemeral filesystem.
+
 ## Local setup
 
 ```powershell
