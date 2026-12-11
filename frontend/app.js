@@ -37,6 +37,11 @@ function shareUrlFor(project) {
   const path = project.share_path || localStorage.getItem("briefthread_share_" + project.id);
   return path ? location.origin + path : project.share_url || "";
 }
+function revealShareLink(url) {
+  $("shareUrlOutput").value = url;
+  $("openShareUrl").href = url;
+  $("shareLinkPanel").classList.remove("hidden");
+}
 function persistProject(project) {
   try {
     localStorage.setItem("briefthread_last_project_id", project.id);
@@ -383,11 +388,24 @@ $("shareBtn").addEventListener("click", async () => {
     showError("Create or restore a project before copying its client link.");
     return;
   }
+  revealShareLink(url);
   try {
     await navigator.clipboard.writeText(url);
     $("shareBtn").textContent = "Link copied ✓";
   } catch {
-    $("shareBtn").textContent = url;
+    $("shareBtn").textContent = "Link shown below";
+  }
+});
+
+$("copyVisibleShareUrl").addEventListener("click", async () => {
+  const url = $("shareUrlOutput").value;
+  try {
+    await navigator.clipboard.writeText(url);
+    $("copyVisibleShareUrl").textContent = "Copied ✓";
+  } catch {
+    $("shareUrlOutput").focus();
+    $("shareUrlOutput").select();
+    $("copyVisibleShareUrl").textContent = "Select and copy";
   }
 });
 
@@ -405,8 +423,13 @@ $("rotateShareBtn").addEventListener("click", async () => {
     activeProject.share_path = result.share_path;
     activeProject.share_url = location.origin + result.share_path;
     localStorage.setItem("briefthread_share_" + activeProject.id, result.share_path);
-    await navigator.clipboard.writeText(activeProject.share_url);
-    button.textContent = "New link copied ✓";
+    revealShareLink(activeProject.share_url);
+    try {
+      await navigator.clipboard.writeText(activeProject.share_url);
+      button.textContent = "New link copied ✓";
+    } catch {
+      button.textContent = "New link ready";
+    }
   } catch (error) {
     showError(error.message);
     button.textContent = "Replace client link";

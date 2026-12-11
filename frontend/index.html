@@ -32,6 +32,10 @@
     <section id="workspace" class="hidden">
       <div class="workspace-head"><div><div class="eyebrow">PROJECT WORKSPACE</div><h2 id="projectHeading">Your project</h2><p class="workspace-subtitle">Review the evidence, resolve decisions, then prepare the brief.</p></div><div class="head-actions"><button id="shareBtn" class="secondary-btn">Copy client link</button><button id="rotateShareBtn" class="secondary-btn">Replace client link</button><button id="briefBtn" class="secondary-btn">View brief ↓</button></div></div>
       <nav class="workspace-nav" aria-label="Project workflow sections"><a href="#originalRequest">Original request</a><a href="#findingsSection">Findings</a><a href="#interpretationSection">Interpretations</a><a href="#questionsSection">Client questions</a><a href="#receiptsSection">Decisions</a><a href="#briefSection">Project brief</a></nav>
+      <div id="shareLinkPanel" class="share-link-panel hidden" aria-live="polite">
+        <div class="share-link-copy"><strong>Client response link</strong><p>Share this link with your client so they can answer the open questions.</p></div>
+        <div class="share-link-actions"><input id="shareUrlOutput" class="text-input" type="text" readonly aria-label="Client response link"><button id="copyVisibleShareUrl" class="secondary-btn" type="button">Copy URL</button><a id="openShareUrl" class="secondary-btn" href="#" target="_blank" rel="noopener noreferrer">Open client page ↗</a></div>
+      </div>
       <div id="summaryCard" class="summary-card"></div>
       <details class="original-message-panel" id="originalRequest"><summary><span>Original client message</span><span class="quiet">Preserved exactly as submitted · View source</span></summary><pre id="originalMessageText"></pre></details>
       <div class="section-title" id="findingsSection"><span class="step">02</span><div><h2>What we found</h2><p>Every confirmed item must be traceable to the original message.</p></div></div>
