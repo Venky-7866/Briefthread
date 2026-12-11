@@ -107,6 +107,8 @@ function renderProject(project) {
     (project.analysis.analysis_warning ? '<p class="error">' + esc(project.analysis.analysis_warning) + '</p>' : '') +
     '<p class="quiet">This summary is not an approved requirement. Confirmed findings must be checked against the original wording.</p>';
 
+  const originalMessage = $("originalMessageText");
+  if (originalMessage) originalMessage.textContent = project.original_message || "";
   const analysis = project.analysis;
   $("confirmedCount").textContent = analysis.confirmed.length;
   $("ambiguousCount").textContent = analysis.ambiguous.length;
@@ -146,8 +148,11 @@ function renderProject(project) {
 function renderQuestions(questions, decisions = []) {
   const activeQuestions = (questions || []).filter(question => question.active !== 0);
   const decisionIds = new Set((decisions || []).map(decision => decision.question_id));
-
-  $("questionList").innerHTML = activeQuestions.length
+  const openCount = activeQuestions.filter(question => !decisionIds.has(question.id)).length;
+  const questionSummary = '<div class="question-list-summary"><strong>' + openCount +
+    (openCount === 1 ? ' open question' : ' open questions') +
+    '</strong><span>High-impact decisions first</span></div>';
+  $("questionList").innerHTML = questionSummary + (activeQuestions.length
     ? activeQuestions.map(question => {
       const answers = (question.answers || []).map(answer =>
         '<div class="answer-row">' +
@@ -180,7 +185,7 @@ function renderQuestions(questions, decisions = []) {
         '<button class="small-btn" data-cancel-edit="' + esc(question.id) + '">Cancel</button></div></div>' +
         answers + '</article>';
     }).join("")
-    : empty("No active clarification questions. New questions can be activated when an interpretation is approved.");
+    : '<div class="empty-state-card"><strong>No active clarification questions</strong><p>New questions can appear when the freelancer approves an interpretation.</p></div>');
 
   $("questionList").querySelectorAll("[data-review]").forEach(button =>
     button.addEventListener("click", () => reviewAnswer(button.dataset.answer, button.dataset.review))
@@ -388,6 +393,7 @@ $("shareBtn").addEventListener("click", async () => {
 
 $("rotateShareBtn").addEventListener("click", async () => {
   if (!activeProject) return;
+  if (!window.confirm("Replace the current client link? The old link will stop working, so share the new link with the client.")) return;
   const button = $("rotateShareBtn");
   button.disabled = true;
   button.textContent = "Replacing…";

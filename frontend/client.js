@@ -18,15 +18,16 @@ async function init(){
    ? (data.analysis_warning||"Manual fallback is active. No AI analysis is available; review all suggested choices with the freelancer.")
    : "AI-generated working summary only. It does not approve or add requirements to the project scope.";
   const questions=data.questions||[];
-  $("clientQuestions").innerHTML=questions.length?questions.map(q=>{
+  $("clientQuestionCount").textContent=questions.length===1 ? "1 question" : questions.length+" questions";
+  $("clientQuestions").innerHTML=questions.length?questions.map((q,index)=>{
    const options=(q.options||[]).map(option=>
     '<label class="client-option"><input type="radio" name="choice-'+esc(q.id)+'" data-choice-for="'+esc(q.id)+'" value="'+esc(option)+'"><span>'+esc(option)+'</span></label>'
    ).join("");
    const branchQuestion=q.prompt.toLowerCase().includes("what do you mean by");
-   return '<article class="question-card client-question" data-question-card="'+esc(q.id)+'"><div class="impact">'+esc(q.impact)+' IMPACT</div><h3>'+esc(q.prompt)+'</h3><p class="rationale">'+esc(q.rationale)+'</p>'+
+   return '<article class="question-card client-question" data-question-card="'+esc(q.id)+'"><div class="client-question-top"><span class="client-question-number">QUESTION '+String(index+1).padStart(2,"0")+'</span><div class="impact">'+esc(q.impact)+' IMPACT</div></div><h3>'+esc(q.prompt)+'</h3><p class="rationale">'+esc(q.rationale)+'</p>'+
     (options?'<div class="client-options">'+options+'</div>':'')+
-    '<textarea class="text-input" rows="3" maxlength="2000" data-question="'+esc(q.id)+'" placeholder="'+(options?(branchQuestion?'Choose one interpretation or explain a different workflow…':'Select an option or add details…'):'Your answer…')+'"></textarea></article>';
-  }).join(""):'<div class="panel" style="padding:20px">There are no open clarification questions right now. If the freelancer has just reviewed a decision, refresh this page to see any newly activated follow-up questions.</div>';
+    '<label class="client-answer-label" for="answer-'+esc(q.id)+'">Your answer <span class="optional">optional</span></label><textarea id="answer-'+esc(q.id)+'" class="text-input" rows="3" maxlength="2000" data-question="'+esc(q.id)+'" placeholder="'+(options?(branchQuestion?'Choose an interpretation or explain a different workflow…':'Select an option or add details…'):'Add your answer here…')+'"></textarea><p class="client-skip-note">Not sure yet? Leave this blank. The question will remain open.</p></article>';
+  }).join(""):'<div class="panel client-empty"><div class="client-empty-icon">✓</div><h3>No open questions right now</h3><p class="quiet">The freelancer has no new questions for you at this stage. Refresh this page if they review a decision and request more detail.</p></div>';
   $("clientQuestions").hidden=false;
   if(questions.length){
    const submit=document.createElement("button");

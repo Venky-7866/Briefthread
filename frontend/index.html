@@ -30,22 +30,24 @@
     </section>
 
     <section id="workspace" class="hidden">
-      <div class="workspace-head"><div><div class="eyebrow">PROJECT WORKSPACE</div><h2 id="projectHeading">Your project</h2></div><div class="head-actions"><button id="shareBtn" class="secondary-btn">Copy client link</button><button id="rotateShareBtn" class="secondary-btn">Replace client link</button><button id="briefBtn" class="secondary-btn">View brief ↓</button></div></div>
+      <div class="workspace-head"><div><div class="eyebrow">PROJECT WORKSPACE</div><h2 id="projectHeading">Your project</h2><p class="workspace-subtitle">Review the evidence, resolve decisions, then prepare the brief.</p></div><div class="head-actions"><button id="shareBtn" class="secondary-btn">Copy client link</button><button id="rotateShareBtn" class="secondary-btn">Replace client link</button><button id="briefBtn" class="secondary-btn">View brief ↓</button></div></div>
+      <nav class="workspace-nav" aria-label="Project workflow sections"><a href="#originalRequest">Original request</a><a href="#findingsSection">Findings</a><a href="#interpretationSection">Interpretations</a><a href="#questionsSection">Client questions</a><a href="#receiptsSection">Decisions</a><a href="#briefSection">Project brief</a></nav>
       <div id="summaryCard" class="summary-card"></div>
-      <div class="section-title"><span class="step">02</span><div><h2>What we found</h2><p>Every confirmed item must be traceable to the original message.</p></div></div>
+      <details class="original-message-panel" id="originalRequest"><summary><span>Original client message</span><span class="quiet">Preserved exactly as submitted · View source</span></summary><pre id="originalMessageText"></pre></details>
+      <div class="section-title" id="findingsSection"><span class="step">02</span><div><h2>What we found</h2><p>Every confirmed item must be traceable to the original message.</p></div></div>
       <div class="finding-grid">
         <article class="finding-card"><div class="card-top"><span class="dot green"></span><h3>Confirmed</h3><span id="confirmedCount" class="count">0</span></div><div id="confirmedList"></div></article>
         <article class="finding-card"><div class="card-top"><span class="dot amber"></span><h3>Ambiguous</h3><span id="ambiguousCount" class="count">0</span></div><div id="ambiguousList"></div></article>
         <article class="finding-card"><div class="card-top"><span class="dot gray"></span><h3>Not specified</h3><span id="missingCount" class="count">0</span></div><div id="missingList"></div></article>
         <article class="finding-card"><div class="card-top"><span class="dot red"></span><h3>Conflicts</h3><span id="conflictCount" class="count">0</span></div><div id="conflictList"></div></article>
       </div>
-      <div class="section-title"><span class="step">03</span><div><h2>Interpretation → impact</h2><p>Compare possible meanings before committing to deliverables.</p></div></div>
+      <div class="section-title" id="interpretationSection"><span class="step">03</span><div><h2>Interpretation → impact</h2><p>Compare possible meanings before committing to deliverables.</p></div></div>
       <div id="interpretationList" class="interpretation-list"></div>
-      <div class="section-title"><span class="step">04</span><div><h2>Questions for the client</h2><p>Share these questions. Approving an interpretation activates only its dependent questions.</p></div></div>
-      <p class="quiet">You can edit or remove a poor question before sharing it. Reopening an approved decision asks the client to choose again and retires the old branch dependencies.</p><div id="questionList" class="question-list"></div><p id="branchActivationNote" class="quiet hidden"></p>
-      <div class="section-title"><span class="step">05</span><div><h2>Decision receipts</h2><p>Keep the client's wording, approved choice and scope impact visible together.</p></div></div>
+      <div class="section-title" id="questionsSection"><span class="step">04</span><div><h2>Questions for the client</h2><p>Share these questions. Approving an interpretation activates only its dependent questions.</p></div></div>
+      <p class="quiet">High-impact questions appear first. Edit or remove suggestions before sharing; client answers stay pending until you review them.</p><div id="questionList" class="question-list"></div><p id="branchActivationNote" class="quiet hidden"></p>
+      <div class="section-title" id="receiptsSection"><span class="step">05</span><div><h2>Decision receipts</h2><p>Keep the client's wording, approved choice and scope impact visible together.</p></div></div>
       <div id="receiptList" class="receipt-list"></div>
-      <section class="brief-panel panel" id="briefSection"><div class="section-heading"><div><span class="step">06</span><h2>Editable project brief</h2></div><button id="refreshBrief" class="secondary-btn">Refresh brief</button></div><p class="quiet">Only freelancer-approved client decisions are included as approved decisions.</p><textarea id="briefOutput" rows="18" spellcheck="false"></textarea><div class="form-footer"><span class="quiet" id="briefStatus">Draft — review before sharing</span><button id="copyBrief" class="primary-btn">Copy brief</button></div></section>
+      <section class="brief-panel panel" id="briefSection"><div class="section-heading"><div><span class="step">06</span><h2>Editable project brief</h2></div><button id="refreshBrief" class="secondary-btn">Refresh brief</button></div><p class="quiet">This is a working draft. Only freelancer-approved client decisions enter approved scope; review it before sharing.</p><textarea id="briefOutput" rows="18" spellcheck="false" aria-label="Editable project brief"></textarea><div class="form-footer"><span class="quiet" id="briefStatus" aria-live="polite">Draft — review before sharing</span><button id="copyBrief" class="primary-btn">Copy brief</button></div></section>
     </section>
     <footer><span>BriefThread</span><span>AI proposes. Evidence grounds. You approve.</span></footer>
   </main>
