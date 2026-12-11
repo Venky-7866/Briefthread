@@ -8,6 +8,7 @@ Use Python 3.12 and Node.js 24.
 
 ```bash
 python -m pip install -r requirements.txt
+python -m pip install "playwright>=1.56,<2.0"  # test-only dependency
 python -m playwright install chromium
 python -m compileall -q backend tests
 pytest -q
@@ -18,7 +19,7 @@ node --check frontend/client.js
 node --check browser-extension/popup.js
 ```
 
-GitHub Actions runs the same compile, pytest, dependency-audit and JavaScript syntax checks on pushes and pull requests to `main`. The Chromium install enables the real-browser regression test. GitHub Actions uses `python -m playwright install --with-deps chromium` on its Ubuntu runner.
+GitHub Actions installs Playwright separately as a test-only dependency, then runs the same compile, pytest, dependency-audit and JavaScript syntax checks on pushes and pull requests to `main`. Playwright is intentionally excluded from the production `requirements.txt` so Render does not install browser-test tooling. GitHub Actions uses `python -m playwright install --with-deps chromium` on its Ubuntu runner.
 
 ## What the browser test proves
 

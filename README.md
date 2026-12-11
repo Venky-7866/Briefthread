@@ -37,7 +37,7 @@ This is a local prototype, not a published Chrome Web Store extension.
 - Decision logic: deterministic Python website-project rules and JSON data
 - Storage: SQLite for local development and automated tests; optional Turso/libSQL for hosted durable storage when configured (verify the live health endpoint).
 - Hosting: one Render Web Service for the frontend and backend
-- Tests: Pytest, SQLite migration tests and GitHub Actions
+- Tests: Pytest, Playwright browser regression, SQLite migration tests and GitHub Actions (Playwright is CI/test-only, not a production dependency)
 
 ## Scope revision trace
 

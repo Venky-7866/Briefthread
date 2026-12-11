@@ -19,6 +19,7 @@ jobs:
           node-version: "24"
           package-manager-cache: false
       - run: pip install -r requirements.txt
+      - run: pip install "playwright>=1.56,<2.0"
       - run: python -m playwright install --with-deps chromium
       - run: python -m compileall -q backend tests
       - run: pytest -q
