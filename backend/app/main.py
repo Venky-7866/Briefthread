@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import FRONTEND_DIR, APP_BASE_URL
 from .database import connect, init_db, now_iso, json_load
 from .schemas import CreateProjectRequest, ClientAnswerRequest, ReviewAnswerRequest
-from .services.analyzer import analyse_message
+from .services.analyzer import analyse_message, manual_fallback_analysis
 from .services.openrouter import AIProviderError
 from .services.brief import compile_brief
 from .services.rules import follow_up_questions_for_selection
@@ -35,8 +35,8 @@ def health():
 async def create_project(payload: CreateProjectRequest):
     try:
         analysis = await analyse_message(payload.message)
-    except AIProviderError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+    except AIProviderError:
+        analysis = manual_fallback_analysis(payload.message)
     except ValueError as exc:
         raise HTTPException(status_code=502, detail=str(exc))
 
