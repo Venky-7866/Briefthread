@@ -13,8 +13,5 @@ OPENROUTER_SITE_URL = os.getenv("OPENROUTER_SITE_URL", "").strip()
 OPENROUTER_APP_NAME = os.getenv("OPENROUTER_APP_NAME", "BriefThread").strip()
 DATABASE_PATH = os.getenv("DATABASE_PATH", str(ROOT_DIR / "briefthread.db"))
 
-CLERK_PUBLISHABLE_KEY = os.getenv("CLERK_PUBLISHABLE_KEY", "").strip()
-CLERK_SECRET_KEY = os.getenv("CLERK_SECRET_KEY", "").strip()
-APP_ORIGIN = os.getenv("APP_ORIGIN", os.getenv("RENDER_EXTERNAL_URL", "")).strip().rstrip("/")
 TURSO_DATABASE_URL = os.getenv("TURSO_DATABASE_URL", "").strip()
 TURSO_AUTH_TOKEN = os.getenv("TURSO_AUTH_TOKEN", "").strip()
