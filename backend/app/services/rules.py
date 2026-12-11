@@ -4,6 +4,8 @@ The LLM proposes language candidates. These rules determine known website branch
 their deliverable impacts, and the follow-up questions activated after approval.
 """
 
+import re
+
 WEBSITE_DECISION_RULES = [
     {
         "keywords": ["order online", "online order", "place an order", "ordering"],
@@ -89,21 +91,34 @@ def question_priority(question: dict) -> str:
     return "low"
 
 def map_website_impacts(message: str, ai_ambiguities: list[dict]) -> list[dict]:
-    lowered = message.casefold()
     mapped = []
     for rule in WEBSITE_DECISION_RULES:
-        matched_keyword = next((keyword for keyword in rule["keywords"] if keyword.casefold() in lowered), None)
-        if matched_keyword:
-            start = lowered.find(matched_keyword.casefold())
-            exact_phrase = message[start:start + len(matched_keyword)]
-            source = message[max(0, start - 70):min(len(message), start + len(matched_keyword) + 90)].strip()
-            mapped.append({
-                "phrase": exact_phrase,
-                "source_quote": source,
-                "why_it_matters": "Different interpretations change the deliverables, dependencies and implementation effort.",
-                "interpretations": rule["options"],
-                "mapping_source": "deterministic_website_rule",
-            })
+        matches = []
+        for keyword in rule["keywords"]:
+            match = re.search(re.escape(keyword), message, flags=re.IGNORECASE)
+            if match:
+                matches.append((match.start(), match.end(), keyword))
+        if not matches:
+            continue
+
+        start, end, matched_keyword = min(matches, key=lambda item: item[0])
+        exact_phrase = message[start:end]
+        context_start = max(0, start - 70)
+        context_end = min(len(message), end + 90)
+        raw_quote = message[context_start:context_end]
+        leading_space = len(raw_quote) - len(raw_quote.lstrip())
+        source_quote = raw_quote.strip()
+        source_start = context_start + leading_space
+        mapped.append({
+            "phrase": exact_phrase,
+            "source_quote": source_quote,
+            "source_start": source_start,
+            "source_end": source_start + len(source_quote),
+            "why_it_matters": "Different interpretations change the deliverables, dependencies and implementation effort.",
+            "interpretations": rule["options"],
+            "mapping_source": "deterministic_website_rule",
+        })
+
     known = {item["phrase"].casefold() for item in mapped}
     for item in ai_ambiguities:
         if item.get("phrase", "").casefold() not in known:
