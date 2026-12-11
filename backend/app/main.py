@@ -729,12 +729,18 @@ def read_brief(
 
 @app.get("/")
 def index():
-    return FileResponse(FRONTEND_DIR / "index.html")
+    return FileResponse(
+        FRONTEND_DIR / "index.html",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/share/{share_token}")
 def share_page(share_token: str):
-    return FileResponse(FRONTEND_DIR / "client.html")
+    return FileResponse(
+        FRONTEND_DIR / "client.html",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
