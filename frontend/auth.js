@@ -58,6 +58,23 @@
 
     await window.Clerk.load({
       ui: { ClerkUI: window.__internal_ClerkUICtor },
+      appearance: {
+        variables: {
+          colorPrimary: "#4b63e6",
+          colorForeground: "#172235",
+          colorBackground: "#ffffff",
+          colorInput: "#fbfcff",
+          colorInputForeground: "#172235",
+          colorBorder: "#e5eaf2",
+          colorMutedForeground: "#68758a",
+          borderRadius: "12px",
+          fontFamily: "DM Sans, system-ui, sans-serif",
+          fontFamilyButtons: "DM Sans, system-ui, sans-serif",
+        },
+        options: {
+          elevation: "flush",
+        },
+      },
     });
   }
 
