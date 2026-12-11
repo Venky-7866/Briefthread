@@ -13,6 +13,7 @@ from .schemas import CreateProjectRequest, ClientAnswerRequest, ReviewAnswerRequ
 from .services.analyzer import analyse_message
 from .services.openrouter import AIProviderError
 from .services.brief import compile_brief
+from .services.rules import follow_up_questions_for_selection
 
 app = FastAPI(title="BriefThread API", version="0.1.0", description="Evidence-first project scoping for freelancers")
 
@@ -42,12 +43,14 @@ async def create_project(payload: CreateProjectRequest):
     project_id = str(uuid.uuid4())
     owner_token = secrets.token_urlsafe(32)
     owner_token_hash = hash_owner_token(owner_token)
+    share_token = secrets.token_urlsafe(32)
+    share_token_hash = hash_owner_token(share_token)
     title = (payload.title or analysis.get("project_title") or "Untitled project").strip()[:120]
     questions = analysis.get("questions", [])
     with connect() as conn:
         conn.execute(
-            "INSERT INTO projects (id,title,original_message,analysis_json,owner_token_hash,status,created_at) VALUES (?,?,?,?,?,?,?)",
-            (project_id, title, payload.message, json.dumps(analysis), owner_token_hash, "analysed", now_iso()),
+            "INSERT INTO projects (id,title,original_message,analysis_json,owner_token_hash,share_token_hash,status,created_at) VALUES (?,?,?,?,?,?,?,?)",
+            (project_id, title, payload.message, json.dumps(analysis), owner_token_hash, share_token_hash, "analysed", now_iso()),
         )
         for index, question in enumerate(questions):
             conn.execute(
@@ -56,8 +59,9 @@ async def create_project(payload: CreateProjectRequest):
             )
         conn.commit()
     created = get_project(project_id)
-    # Returned once only; the database stores only its SHA-256 hash.
+    # Raw tokens are returned only once; only their hashes are stored.
     created["owner_token"] = owner_token
+    created["share_url"] = f"{APP_BASE_URL.rstrip('/')}/share/{share_token}"
     return created
 
 def verify_owner(project_id: str, owner_token: str | None):
@@ -70,6 +74,16 @@ def verify_owner(project_id: str, owner_token: str | None):
     stored_hash = row["owner_token_hash"] or ""
     if not owner_token_matches(stored_hash, owner_token):
         raise HTTPException(status_code=403, detail="Invalid freelancer access token.")
+
+def resolve_share_project_id(share_token: str) -> str:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT id FROM projects WHERE share_token_hash=?",
+            (hash_owner_token(share_token),),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="This client link is invalid or has been replaced.")
+    return row["id"]
 
 def load_project(project_id: str):
     with connect() as conn:
@@ -92,29 +106,33 @@ def load_project(project_id: str):
         return project
 
 def get_project(project_id: str):
-    project = load_project(project_id)
-    project["share_url"] = f"{APP_BASE_URL}/share/{project_id}"
-    return project
+    return load_project(project_id)
 
 @app.get("/api/projects/{project_id}")
 def read_project(project_id: str, x_owner_token: str | None = Header(default=None)):
     verify_owner(project_id, x_owner_token)
     return get_project(project_id)
 
-@app.get("/api/share/{project_id}")
-def read_share(project_id: str):
+@app.get("/api/share/{share_token}")
+def read_share(share_token: str):
+    project_id = resolve_share_project_id(share_token)
     project = load_project(project_id)
+    unanswered = [
+        q for q in project["questions"]
+        if not any(answer["status"] in ("pending", "approved") for answer in q["answers"])
+    ]
     return {
         "project_title": project["title"],
         "summary": project["analysis"].get("summary", ""),
         "questions": [
             {"id": q["id"], "prompt": q["prompt"], "rationale": q["rationale"], "options": q["options"], "impact": q["impact"]}
-            for q in project["questions"]
+            for q in unanswered
         ],
     }
 
-@app.post("/api/share/{project_id}/answers/{question_id}")
-def submit_client_answer(project_id: str, question_id: str, payload: ClientAnswerRequest):
+@app.post("/api/share/{share_token}/answers/{question_id}")
+def submit_client_answer(share_token: str, question_id: str, payload: ClientAnswerRequest):
+    project_id = resolve_share_project_id(share_token)
     project = load_project(project_id)
     if not any(q["id"] == question_id for q in project["questions"]):
         raise HTTPException(status_code=404, detail="Question not found.")
@@ -133,7 +151,7 @@ def review_answer(project_id: str, answer_id: str, payload: ReviewAnswerRequest,
     project = load_project(project_id)
     with connect() as conn:
         row = conn.execute(
-            """SELECT a.*, q.id AS qid FROM answers a
+            """SELECT a.*, q.id AS qid, q.prompt AS question_prompt FROM answers a
                JOIN questions q ON q.id=a.question_id
                WHERE a.id=? AND q.project_id=?""",
             (answer_id, project_id),
@@ -152,11 +170,60 @@ def review_answer(project_id: str, answer_id: str, payload: ReviewAnswerRequest,
                 (str(uuid.uuid4()), project_id, row["qid"], answer_id, approved_answer, now_iso()),
             )
             conn.execute("UPDATE answers SET status='approved' WHERE id=?", (answer_id,))
+
+            # Only an approved, recognised interpretation activates that branch's
+            # dependent questions. Unselected branch questions are never created.
+            for ambiguity in project["analysis"].get("ambiguous", []):
+                expected_prompt = f"What do you mean by “{ambiguity['phrase']}”?"
+                if row["question_prompt"].casefold() != expected_prompt.casefold():
+                    continue
+                followups = follow_up_questions_for_selection(
+                    ambiguity["phrase"], approved_answer
+                )
+                priority_order = {"high": 0, "medium": 1, "low": 2}
+                followups = sorted(
+                    followups,
+                    key=lambda item: priority_order.get(item.get("impact", "low"), 2),
+                )
+                next_order_row = conn.execute(
+                    "SELECT COALESCE(MAX(sort_order), -1) + 1 AS next_order FROM questions WHERE project_id=?",
+                    (project_id,),
+                ).fetchone()
+                next_order = next_order_row["next_order"]
+                for followup in followups:
+                    exists = conn.execute(
+                        "SELECT id FROM questions WHERE project_id=? AND prompt=?",
+                        (project_id, followup["prompt"]),
+                    ).fetchone()
+                    if exists:
+                        continue
+                    conn.execute(
+                        "INSERT INTO questions (id,project_id,prompt,rationale,options_json,impact,sort_order) VALUES (?,?,?,?,?,?,?)",
+                        (
+                            str(uuid.uuid4()), project_id, followup["prompt"],
+                            followup.get("rationale", ""), json.dumps(followup.get("options", [])),
+                            followup.get("impact", "medium"), next_order,
+                        ),
+                    )
+                    next_order += 1
+                break
         else:
             conn.execute("UPDATE answers SET status='rejected' WHERE id=?", (answer_id,))
             conn.execute("DELETE FROM decisions WHERE answer_id=?", (answer_id,))
         conn.commit()
     return get_project(project_id)
+
+@app.post("/api/projects/{project_id}/share-link/rotate")
+def rotate_share_link(project_id: str, x_owner_token: str | None = Header(default=None)):
+    verify_owner(project_id, x_owner_token)
+    share_token = secrets.token_urlsafe(32)
+    with connect() as conn:
+        conn.execute(
+            "UPDATE projects SET share_token_hash=? WHERE id=?",
+            (hash_owner_token(share_token), project_id),
+        )
+        conn.commit()
+    return {"share_url": f"{APP_BASE_URL.rstrip('/')}/share/{share_token}"}
 
 @app.get("/api/projects/{project_id}/brief")
 def read_brief(project_id: str, x_owner_token: str | None = Header(default=None)):
