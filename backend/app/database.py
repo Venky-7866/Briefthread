@@ -1,31 +1,34 @@
 import json
-import os
 import sqlite3
-from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .config import DATABASE_PATH, DATABASE_URL
+from .config import DATABASE_PATH
+
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
-class ConnectionAdapter:
-    """Small DB adapter so the app can use SQLite locally and PostgreSQL in deployment."""
-    def __init__(self, raw, postgres: bool):
+
+def connect():
+    """Open the SQLite database selected in the Round 1 architecture."""
+    Path(DATABASE_PATH).parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(DATABASE_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return SQLiteConnection(conn)
+
+
+class SQLiteConnection:
+    """Context-managed SQLite connection with deterministic cleanup."""
+    def __init__(self, raw: sqlite3.Connection):
         self.raw = raw
-        self.postgres = postgres
 
     def execute(self, query, params=()):
-        if self.postgres:
-            query = query.replace("?", "%s")
         return self.raw.execute(query, params)
 
     def commit(self):
         return self.raw.commit()
-
-    def close(self):
-        return self.raw.close()
 
     def __enter__(self):
         self.raw.__enter__()
@@ -37,24 +40,12 @@ class ConnectionAdapter:
         finally:
             self.raw.close()
 
-def connect():
-    if DATABASE_URL:
-        import psycopg
-        from psycopg.rows import dict_row
-        raw = psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=10)
-        return ConnectionAdapter(raw, postgres=True)
-
-    Path(DATABASE_PATH).parent.mkdir(parents=True, exist_ok=True)
-    raw = sqlite3.connect(DATABASE_PATH)
-    raw.row_factory = sqlite3.Row
-    raw.execute("PRAGMA foreign_keys = ON")
-    return ConnectionAdapter(raw, postgres=False)
 
 def init_db():
     statements = [
         """CREATE TABLE IF NOT EXISTS projects (
             id TEXT PRIMARY KEY, title TEXT NOT NULL, original_message TEXT NOT NULL,
-            analysis_json TEXT NOT NULL, owner_token_hash TEXT NOT NULL, share_token_hash TEXT NOT NULL,
+            analysis_json TEXT NOT NULL, owner_token_hash TEXT, share_token_hash TEXT,
             status TEXT NOT NULL DEFAULT 'analysed', created_at TEXT NOT NULL
         )""",
         """CREATE TABLE IF NOT EXISTS questions (
@@ -77,23 +68,16 @@ def init_db():
     with connect() as conn:
         for statement in statements:
             conn.execute(statement)
-        # Backward-compatible migration for databases created before owner tokens.
-        if conn.postgres:
-            columns = conn.execute(
-                "SELECT column_name FROM information_schema.columns WHERE table_name='projects'"
-            ).fetchall()
-            names = {row["column_name"] for row in columns}
-        else:
-            columns = conn.execute("PRAGMA table_info(projects)").fetchall()
-            names = {row["name"] for row in columns}
+
+        # SQLite migration for databases created before access and share tokens.
+        columns = conn.execute("PRAGMA table_info(projects)").fetchall()
+        names = {row["name"] for row in columns}
         if "owner_token_hash" not in names:
             conn.execute("ALTER TABLE projects ADD COLUMN owner_token_hash TEXT")
         if "share_token_hash" not in names:
             conn.execute("ALTER TABLE projects ADD COLUMN share_token_hash TEXT")
         conn.commit()
 
-def row_dict(row):
-    return dict(row) if row else None
 
 def json_load(value, fallback=None):
     try:
