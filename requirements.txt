@@ -5,5 +5,5 @@ pydantic>=2.8,<3.0
 python-dotenv>=1.0,<2.0
 pytest>=8.0,<9.0
 httpx2>=2.18,<3.0
-libsql-py>=0.3.0,<1.0
+libsql-py>=1.0.0,<2.0
 PyJWT[crypto]>=2.9,<3.0
