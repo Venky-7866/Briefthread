@@ -260,3 +260,51 @@ def test_unrelated_ai_ambiguity_is_preserved_when_order_branch_is_present():
 
     assert any(item["mapping_source"] == "deterministic_website_rule" for item in result)
     assert any(item["phrase"] == "modern" and item["mapping_source"] == "ai_candidate" for item in result)
+
+
+
+def test_relative_event_deadline_requires_a_specific_calendar_date():
+    from backend.app.services.rules import needs_calendar_deadline_clarification
+
+    assert needs_calendar_deadline_clarification(
+        "We hope to launch before our summer promotion."
+    )
+    assert not needs_calendar_deadline_clarification(
+        "We need the website ready by 2026-12-13."
+    )
+    assert not needs_calendar_deadline_clarification(
+        "Please build a bakery website with a product catalogue."
+    )
+
+
+def test_ai_analysis_adds_missing_calendar_deadline_and_question(monkeypatch):
+    async def fake_complete_json(system_prompt, user_prompt):
+        return {
+            "project_title": "Bakery site",
+            "summary": "Candidate summary.",
+            "confirmed": [],
+            "ambiguous": [],
+            "missing": [],
+            "conflicts": [],
+            "questions": [],
+        }
+
+    monkeypatch.setattr(analyzer, "complete_json", fake_complete_json)
+    result = asyncio.run(analyzer.analyse_message(
+        "We need a bakery website and hope to launch before our summer promotion."
+    ))
+
+    assert any(item["text"] == "Specific calendar launch date" for item in result["missing"])
+    assert any(
+        question["prompt"] == "What calendar date should the website be ready for?"
+        for question in result["questions"]
+    )
+
+
+def test_manual_fallback_adds_deadline_question_even_with_an_order_branch():
+    result = manual_fallback_analysis(
+        "Build a bakery website and let customers order online before our summer promotion."
+    )
+
+    assert any(item["text"] == "Specific calendar launch date" for item in result["missing"])
+    assert any("calendar date" in question["prompt"].casefold() for question in result["questions"])

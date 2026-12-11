@@ -130,6 +130,33 @@ WEBSITE_DECISION_RULES = [
     },
 ]
 
+MONTH_NAMES = (
+    "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|"
+    "jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
+)
+CALENDAR_DATE_PATTERN = re.compile(
+    rf"\b(?:"
+    rf"20\d{{2}}[-/]\d{{1,2}}[-/]\d{{1,2}}"
+    rf"|\d{{1,2}}[-/]\d{{1,2}}[-/]20\d{{2}}"
+    rf"|(?:{MONTH_NAMES})\s+\d{{1,2}}(?:st|nd|rd|th)?(?:,?\s+20\d{{2}})?"
+    rf"|\d{{1,2}}(?:st|nd|rd|th)?\s+(?:{MONTH_NAMES})(?:,?\s+20\d{{2}})?"
+    rf")\b",
+    flags=re.IGNORECASE,
+)
+RELATIVE_DEADLINE_PATTERN = re.compile(
+    r"\b(?:asap|soon|quickly|urgent|before|by|until|no later than|deadline|"
+    r"launch|go live|ready|promotion|event|due)\b",
+    flags=re.IGNORECASE,
+)
+
+
+def needs_calendar_deadline_clarification(message: str) -> bool:
+    """Detect relative/event-based timing that has no explicit calendar date."""
+    return bool(RELATIVE_DEADLINE_PATTERN.search(message)) and not bool(
+        CALENDAR_DATE_PATTERN.search(message)
+    )
+
+
 HIGH_PRIORITY_TERMS = (
     "order", "payment", "checkout", "booking", "delivery", "shipping",
     "fulfilment", "fulfillment", "inventory", "stock", "deadline", "launch",

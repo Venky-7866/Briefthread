@@ -5,8 +5,50 @@ from .rules import (
     find_source_span,
     is_covered_by_branch_rule_question,
     map_website_impacts,
+    needs_calendar_deadline_clarification,
     question_priority,
 )
+
+def _ensure_calendar_deadline(data: dict, message: str) -> None:
+    """Keep relative/event-based launch timing open until a calendar date is known."""
+    if not needs_calendar_deadline_clarification(message):
+        return
+
+    missing = data.setdefault("missing", [])
+    if not any(
+        "calendar launch date" in str(item.get("text", "")).casefold()
+        or "specific deadline" in str(item.get("text", "")).casefold()
+        for item in missing
+    ):
+        missing.append({
+            "text": "Specific calendar launch date",
+            "source_quote": "",
+            "explanation": (
+                "The request mentions relative or event-based timing but does not provide "
+                "a specific calendar date. The target must remain unresolved."
+            ),
+            "status": "missing",
+            "source_start": None,
+            "source_end": None,
+        })
+
+    questions = data.setdefault("questions", [])
+    has_date_question = any(
+        "date" in str(question.get("prompt", "")).casefold()
+        or "deadline" in str(question.get("prompt", "")).casefold()
+        for question in questions
+    )
+    if not has_date_question:
+        questions.append({
+            "prompt": "What calendar date should the website be ready for?",
+            "rationale": (
+                "The request refers to a relative or event-based target, but a specific "
+                "calendar date is needed for delivery planning."
+            ),
+            "options": [],
+            "impact": "high",
+        })
+
 
 SYSTEM_PROMPT = """You are BriefThread, an evidence-first project scoping assistant for freelancers.
 Analyse the supplied client message. Return ONLY valid JSON matching this shape:
@@ -102,6 +144,7 @@ async def analyse_message(message: str) -> dict:
     mapped = map_website_impacts(message, [item.model_dump() for item in result.ambiguous])
     data = result.model_dump()
     data["ambiguous"] = mapped
+    _ensure_calendar_deadline(data, message)
 
     # The deterministic branch question owns this decision; the LLM cannot replace its choices.
     for ambiguity in mapped:
@@ -188,6 +231,10 @@ def manual_fallback_analysis(message: str) -> dict:
             },
         ]
 
+    fallback_data = {"missing": [], "questions": questions}
+    _ensure_calendar_deadline(fallback_data, message)
+    questions = fallback_data["questions"]
+
     priority_order = {"high": 0, "medium": 1, "low": 2}
     for question in questions:
         question["impact"] = question_priority(question)
@@ -202,7 +249,7 @@ def manual_fallback_analysis(message: str) -> dict:
         ),
         "confirmed": [],
         "ambiguous": mapped,
-        "missing": [],
+        "missing": fallback_data["missing"],
         "conflicts": [],
         "questions": questions,
         "analysis_mode": "manual_fallback",
