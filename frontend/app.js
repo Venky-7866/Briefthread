@@ -232,6 +232,7 @@ function renderReceipts(project) {
       item.question_id === decision.question_id && item.answer_id === decision.answer_id
     );
     const answerAuthor = selectionHistory?.client_name || "Client";
+    const reviewedBy = selectionHistory?.reviewed_by || "Freelancer";
     let impact = "This approved answer has not been mapped to a deterministic interpretation. Confirm affected deliverables before estimating.";
     if (ambiguity) {
       const matched = (ambiguity.interpretations || []).find(option =>
@@ -252,6 +253,7 @@ function renderReceipts(project) {
       '<div class="receipt-field"><small>Original wording</small><p>' + esc(sourceQuote) + '</p></div>' +
       '<div class="receipt-field"><small>Client response</small><p>' + esc(answerAuthor + ": " + (selectionHistory?.submitted_answer || decision.approved_answer)) + '</p></div>' +
       '<div class="receipt-field"><small>Freelancer-approved choice</small><p>' + esc(decision.approved_answer) + '</p></div>' +
+      '<div class="receipt-field"><small>Reviewed by</small><p>' + esc(reviewedBy) + '</p></div>' +
       '<div class="receipt-field receipt-full"><small>Affected deliverables and dependencies</small><p>' + esc(impact) + '</p></div>' +
       '<div class="receipt-field receipt-full"><small>Unresolved questions</small><p>' + esc(openQuestions.map(item => item.prompt).join("\n") || "No unresolved questions.") + '</p></div>' +
       (prior.length ? '<div class="receipt-field receipt-full"><small>Previous decision versions</small><p>' +
@@ -268,7 +270,7 @@ function renderReceipts(project) {
     const question = (project.questions || []).find(candidate => candidate.id === item.question_id);
     return '<article class="history-item"><strong>' + esc(question?.prompt || "Removed question") +
       ' · v' + esc(item.version) + ' · ' + esc(item.status) + '</strong><p>' +
-      esc(item.client_name + ": " + item.submitted_answer) + '</p></article>';
+      esc(item.client_name + ": " + item.submitted_answer) + '</p><small>Reviewed by ' + esc(item.reviewed_by || "Freelancer") + '</small></article>';
   }).join("");
 
   $("receiptList").innerHTML = (currentReceipts || "") + (historical
