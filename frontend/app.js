@@ -42,6 +42,84 @@ function revealShareLink(url) {
   $("openShareUrl").href = url;
   $("shareLinkPanel").classList.remove("hidden");
 }
+const RECENT_PROJECTS_KEY = "briefthread_recent_projects";
+
+function getRecentProjects() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(RECENT_PROJECTS_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function formatRecentDate(value) {
+  if (!value) return "Saved in this browser";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Saved in this browser";
+  return "Last opened " + new Intl.DateTimeFormat(undefined, {
+    month:"short", day:"numeric", hour:"numeric", minute:"2-digit"
+  }).format(date);
+}
+
+function renderRecentProjects() {
+  const container = $("recentProjectsList");
+  if (!container) return;
+  const items = getRecentProjects();
+  container.innerHTML = items.length
+    ? items.map(item =>
+        '<button type="button" class="recent-project-item' +
+        (activeProject?.id === item.id ? ' is-active' : '') +
+        '" data-open-project="' + esc(item.id) + '">' +
+          '<span class="recent-project-icon">B</span>' +
+          '<span class="recent-project-copy"><span class="recent-project-title">' +
+            esc(item.title || "Untitled project") +
+          '</span><span class="recent-project-date">' +
+            esc(formatRecentDate(item.last_opened_at || item.created_at)) +
+          '</span></span><span class="recent-project-open" aria-hidden="true">↗</span>' +
+        '</button>'
+      ).join("")
+    : '<div class="recent-empty">No projects yet. Analyse your first client request and it will appear here.</div>';
+}
+
+function rememberProject(project) {
+  if (!project?.id) return;
+  try {
+    const items = getRecentProjects();
+    const previous = items.find(item => item.id === project.id);
+    const next = {
+      id: project.id,
+      title: project.title || previous?.title || "Untitled project",
+      created_at: project.created_at || previous?.created_at || new Date().toISOString(),
+      last_opened_at: new Date().toISOString(),
+    };
+    const updated = [next, ...items.filter(item => item.id !== project.id)].slice(0, 8);
+    localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify(updated));
+  } catch (error) {
+    console.warn("BriefThread could not save recent-project shortcuts in this browser.", error);
+  }
+  renderRecentProjects();
+}
+
+async function openRecentProject(projectId) {
+  const token = localStorage.getItem("briefthread_owner_" + projectId);
+  if (!token) {
+    showError("This browser no longer has the private access token for that project.");
+    return;
+  }
+  activeProject = {id:projectId};
+  try {
+    const restored = await api("/api/projects/" + encodeURIComponent(projectId));
+    activeProject = restoreSharePath(restored);
+    rememberProject(activeProject);
+    renderProject(activeProject);
+  } catch (error) {
+    activeProject = null;
+    renderRecentProjects();
+    showError("Could not reopen this project. The demo database may have been reset: " + error.message);
+  }
+}
+
 function persistProject(project) {
   try {
     localStorage.setItem("briefthread_last_project_id", project.id);
@@ -49,6 +127,7 @@ function persistProject(project) {
   } catch (error) {
     console.warn("BriefThread could not persist this project in browser storage.", error);
   }
+  rememberProject(project);
 }
 function restoreSharePath(project) {
   const path = localStorage.getItem("briefthread_share_" + project.id);
@@ -103,6 +182,7 @@ function renderFindings(id, items, emptyMessage) {
 }
 
 function renderProject(project) {
+  rememberProject(project);
   $("workspace").classList.remove("hidden");
   $("projectHeading").textContent = project.title;
   const manualFallback = project.analysis.analysis_mode === "manual_fallback";
@@ -469,4 +549,10 @@ async function restoreLastProject() {
   }
 }
 
+$("recentProjectsList").addEventListener("click", event => {
+  const button = event.target.closest("[data-open-project]");
+  if (button) openRecentProject(button.dataset.openProject);
+});
+
+renderRecentProjects();
 restoreLastProject();

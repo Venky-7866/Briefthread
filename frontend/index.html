@@ -9,7 +9,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="/"><span class="brand-mark">B</span><span>BriefThread</span></a>
-    <span class="top-note">Evidence-first project scoping</span>
+    <span class="top-note"><span class="status-dot"></span> Private browser workspace</span>
   </header>
   <main class="shell">
     <section class="hero">
@@ -29,6 +29,14 @@
       <p id="errorBox" class="error hidden" role="alert"></p>
     </section>
 
+    <section id="recentProjectsPanel" class="recent-projects-panel panel" aria-labelledby="recentProjectsHeading">
+      <div class="section-heading recent-heading">
+        <div><span class="step">↺</span><div><h2 id="recentProjectsHeading">Recent projects</h2><p class="recent-subtitle">Pick up where you left off on this browser.</p></div></div>
+        <span class="quiet">This browser only</span>
+      </div>
+      <div id="recentProjectsList" class="recent-projects-list" aria-live="polite"></div>
+      <p class="recent-privacy-note">Project shortcuts are saved in this browser. Use sample messages for the judging demo; this MVP is not long-term client-data storage.</p>
+    </section>
     <section id="workspace" class="hidden">
       <div class="workspace-head"><div><div class="eyebrow">PROJECT WORKSPACE</div><h2 id="projectHeading">Your project</h2><p class="workspace-subtitle">Review the evidence, resolve decisions, then prepare the brief.</p></div><div class="head-actions"><button id="shareBtn" class="secondary-btn">Copy client link</button><button id="rotateShareBtn" class="secondary-btn">Replace client link</button><button id="briefBtn" class="secondary-btn">View brief ↓</button></div></div>
       <nav class="workspace-nav" aria-label="Project workflow sections"><a href="#originalRequest">Original request</a><a href="#findingsSection">Findings</a><a href="#interpretationSection">Interpretations</a><a href="#questionsSection">Client questions</a><a href="#receiptsSection">Decisions</a><a href="#briefSection">Project brief</a></nav>
@@ -49,7 +57,7 @@
       <div id="interpretationList" class="interpretation-list"></div>
       <div class="section-title" id="questionsSection"><span class="step">04</span><div><h2>Questions for the client</h2><p>Share these questions. Approving an interpretation activates only its dependent questions.</p></div></div>
       <p class="quiet">High-impact questions appear first. Edit or remove suggestions before sharing; client answers stay pending until you review them.</p><div id="questionList" class="question-list"></div><p id="branchActivationNote" class="quiet hidden"></p>
-      <div class="section-title" id="receiptsSection"><span class="step">05</span><div><h2>Decision receipts</h2><p>Keep the client's wording, approved choice and scope impact visible together.</p></div></div>
+      <div class="section-title" id="receiptsSection"><span class="step">05</span><div><h2>Client replies &amp; decision history</h2><p>Trace responses, approvals, rejected answers and earlier decision versions without losing the original wording.</p></div></div>
       <div id="receiptList" class="receipt-list"></div>
       <section class="brief-panel panel" id="briefSection"><div class="section-heading"><div><span class="step">06</span><h2>Editable project brief</h2></div><button id="refreshBrief" class="secondary-btn">Refresh brief</button></div><p class="quiet">This is a working draft. Only freelancer-approved client decisions enter approved scope; review it before sharing.</p><textarea id="briefOutput" rows="18" spellcheck="false" aria-label="Editable project brief"></textarea><div class="form-footer"><span class="quiet" id="briefStatus" aria-live="polite">Draft — review before sharing</span><button id="copyBrief" class="primary-btn">Copy brief</button></div></section>
     </section>
