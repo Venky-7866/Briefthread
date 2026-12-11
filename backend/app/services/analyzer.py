@@ -9,7 +9,7 @@ Analyse the supplied client message. Return ONLY valid JSON matching this shape:
  "project_title":"short title",
  "summary":"one concise paragraph; distinguish stated facts from unknowns",
  "confirmed":[{"text":"short requirement copied verbatim from source_quote","source_quote":"exact contiguous quote from source","explanation":"why this is explicit","status":"confirmed"}],
- "ambiguous":[{"phrase":"ambiguous phrase copied from source_quote","source_quote":"exact contiguous quote","why_it_matters":"impact","interpretations":[{"label":"A","meaning":"possible meaning","deliverables":["..."],"dependencies":["..."],"effort":"low|medium|high"},{"label":"B","meaning":"possible meaning","deliverables":["..."],"dependencies":["..."],"effort":"low|medium|high"}]}],
+ "ambiguous":[{"phrase":"ambiguous phrase copied from source_quote","source_quote":"exact contiguous quote","why_it_matters":"impact","interpretations":[{"label":"A","meaning":"possible meaning","deliverables":["..."],"dependencies":["..."],"acceptance_criteria":["..."],"effort":"low|medium|high"},{"label":"B","meaning":"possible meaning","deliverables":["..."],"dependencies":["..."],"effort":"low|medium|high"}]}],
  "missing":[{"text":"decision not specified","source_quote":"","explanation":"why needed","status":"missing"}],
  "conflicts":[{"text":"conflicting requirements","source_quote":"exact quote from the message","explanation":"describe the apparent conflict; do not invent a second statement","status":"conflict"}],
  "questions":[{"prompt":"neutral client question","rationale":"why this matters","options":["..."],"impact":"high|medium|low"}]
