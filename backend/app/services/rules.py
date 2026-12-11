@@ -1,4 +1,8 @@
-"""Deterministic website-project impact rules. AI does not decide these mappings."""
+"""Deterministic website-project impact and question-priority rules.
+
+The LLM proposes language candidates. These rules determine known website branches,
+their deliverable impacts, and the follow-up questions activated after approval.
+"""
 
 WEBSITE_DECISION_RULES = [
     {
@@ -11,6 +15,10 @@ WEBSITE_DECISION_RULES = [
                 "deliverables": ["Contact or enquiry form", "Email notification"],
                 "dependencies": ["Form fields", "Notification recipient"],
                 "effort": "low",
+                "follow_up_questions": [
+                    {"prompt": "Who should receive each customer enquiry?", "rationale": "The notification recipient determines how enquiries reach the bakery.", "options": [], "impact": "medium"},
+                    {"prompt": "Which details must the enquiry form collect?", "rationale": "The required fields define the form and the information the bakery needs to respond.", "options": ["Customer name and contact details", "Product or item of interest", "Message only", "Other / not decided"], "impact": "medium"},
+                ],
             },
             {
                 "label": "B — Manual order request",
@@ -18,6 +26,11 @@ WEBSITE_DECISION_RULES = [
                 "deliverables": ["Product catalogue", "Order request form", "Order confirmation workflow"],
                 "dependencies": ["Product data", "Availability process", "Manual confirmation owner"],
                 "effort": "medium",
+                "follow_up_questions": [
+                    {"prompt": "Will customers collect orders, receive delivery, or have both options?", "rationale": "Pickup and delivery change the order fields and fulfilment workflow.", "options": ["Pickup", "Delivery", "Both", "Not decided"], "impact": "high"},
+                    {"prompt": "Who will review and manually confirm each order request?", "rationale": "The order request needs a clear person or team responsible for confirmation.", "options": [], "impact": "medium"},
+                    {"prompt": "Which product and availability details should customers see before submitting an order request?", "rationale": "These details define the catalogue content and availability rules.", "options": [], "impact": "medium"},
+                ],
             },
             {
                 "label": "C — Full online checkout",
@@ -25,6 +38,12 @@ WEBSITE_DECISION_RULES = [
                 "deliverables": ["Product catalogue", "Shopping cart", "Checkout", "Payment integration", "Order management"],
                 "dependencies": ["Payment provider", "Shipping or fulfilment rules", "Tax and refund policy", "Product inventory"],
                 "effort": "high",
+                "follow_up_questions": [
+                    {"prompt": "Which payment provider should handle online checkout?", "rationale": "The payment provider determines the payment integration and test requirements.", "options": [], "impact": "high"},
+                    {"prompt": "Will orders be picked up, delivered, or have both fulfilment options?", "rationale": "Fulfilment rules affect checkout fields, delivery charges and order handling.", "options": ["Pickup", "Delivery", "Both", "Not decided"], "impact": "high"},
+                    {"prompt": "How should product stock and availability be managed?", "rationale": "Inventory handling affects product data and whether orders can be accepted.", "options": ["Updated manually by the bakery", "Connected inventory system", "No stock tracking", "Not decided"], "impact": "medium"},
+                    {"prompt": "Which order-status, failed-payment and refund rules must the checkout support?", "rationale": "These rules define important payment and order-management behaviour.", "options": [], "impact": "high"},
+                ],
             },
         ],
     },
@@ -48,23 +67,60 @@ WEBSITE_DECISION_RULES = [
     },
 ]
 
+HIGH_PRIORITY_TERMS = (
+    "order", "payment", "checkout", "booking", "delivery", "shipping",
+    "fulfilment", "fulfillment", "inventory", "stock", "deadline", "launch",
+    "login", "authentication", "integration", "refund", "tax", "availability",
+    "schedule", "confirmation", "account",
+)
+MEDIUM_PRIORITY_TERMS = (
+    "product", "catalogue", "catalog", "form", "notification", "contact",
+    "content", "customer", "field", "page", "responsible", "recipient",
+)
+
+def question_priority(question: dict) -> str:
+    """Rank questions using explicit website scope/dependency rules, not LLM confidence."""
+    text = " ".join(str(question.get(key, "")) for key in ("prompt", "rationale", "impact")).casefold()
+    if any(term in text for term in HIGH_PRIORITY_TERMS):
+        return "high"
+    if any(term in text for term in MEDIUM_PRIORITY_TERMS):
+        return "medium"
+    return "low"
+
 def map_website_impacts(message: str, ai_ambiguities: list[dict]) -> list[dict]:
-    lowered = message.lower()
+    lowered = message.casefold()
     mapped = []
     for rule in WEBSITE_DECISION_RULES:
-        if any(keyword in lowered for keyword in rule["keywords"]):
-            phrase = next((keyword for keyword in rule["keywords"] if keyword in lowered), rule["phrase"])
-            source = message[max(0, lowered.find(phrase)-70):min(len(message), lowered.find(phrase)+len(phrase)+90)].strip()
+        matched_keyword = next((keyword for keyword in rule["keywords"] if keyword.casefold() in lowered), None)
+        if matched_keyword:
+            start = lowered.find(matched_keyword.casefold())
+            exact_phrase = message[start:start + len(matched_keyword)]
+            source = message[max(0, start - 70):min(len(message), start + len(matched_keyword) + 90)].strip()
             mapped.append({
-                "phrase": phrase,
+                "phrase": exact_phrase,
                 "source_quote": source,
                 "why_it_matters": "Different interpretations change the deliverables, dependencies and implementation effort.",
                 "interpretations": rule["options"],
                 "mapping_source": "deterministic_website_rule",
             })
-    # Preserve AI-detected ambiguities that do not match a deterministic template.
-    known = {item["phrase"].lower() for item in mapped}
+    known = {item["phrase"].casefold() for item in mapped}
     for item in ai_ambiguities:
-        if item.get("phrase", "").lower() not in known:
+        if item.get("phrase", "").casefold() not in known:
             mapped.append({**item, "mapping_source": "ai_candidate"})
     return mapped
+
+def follow_up_questions_for_selection(phrase: str, selected_answer: str) -> list[dict]:
+    """Return only the follow-up questions for a recognised, approved branch choice."""
+    normalised_phrase = phrase.casefold()
+    for rule in WEBSITE_DECISION_RULES:
+        matches_rule = (
+            rule["phrase"].casefold() in normalised_phrase
+            or normalised_phrase in rule["phrase"].casefold()
+            or any(keyword.casefold() in normalised_phrase for keyword in rule["keywords"])
+        )
+        if not matches_rule:
+            continue
+        for option in rule["options"]:
+            if selected_answer.strip().casefold().startswith(option["label"].casefold()):
+                return option.get("follow_up_questions", [])
+    return []
