@@ -1,6 +1,6 @@
 from pydantic import ValidationError
 from ..schemas import AnalysisResult
-from .openrouter import complete_json
+from .llm import complete_json
 from .rules import map_website_impacts, question_priority
 
 SYSTEM_PROMPT = """You are BriefThread, an evidence-first project scoping assistant for freelancers.
