@@ -712,3 +712,22 @@ footer span:first-child { color: #66738a; font-weight: 700; }
 #clerkSignIn .cl-signUp-root { width: 100%; max-width: 100%; }
 #clerkSignIn .cl-card { box-shadow: none; border: 0; padding: 0; background: transparent; }
 #clerkSignIn .cl-footer { background: transparent; }
+
+
+/* Use an app-owned auth switch so sign-up never falls back to Clerk's hosted portal. */
+#clerkSignIn .cl-footer { display: none !important; }
+.auth-switch {
+  margin: 18px 0 0;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.auth-switch a {
+  margin-left: 4px;
+  color: var(--blue-dark);
+  font-weight: 700;
+  text-decoration: none;
+}
+.auth-switch a:hover { text-decoration: underline; }
